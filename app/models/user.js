@@ -218,7 +218,6 @@ userSchema.index(
   { username: 1 },
   {
     unique: true,
-    sparse: true,
     partialFilterExpression: {
       username: { $type: "string", $gt: "" },
     },

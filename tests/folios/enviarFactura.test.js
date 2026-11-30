@@ -211,7 +211,7 @@ describe("envío de facturas con control de folios", () => {
     expect(encabezado.Emisor.correo).toBe("facturacion@empresa.com");
   });
 
-  it("E32 de 250000 o más: el correo inválido sigue enviándose", async () => {
+  it("E32 de 250000 o más: un correo inválido no se envía", async () => {
     const userId = await empresaConCredenciales();
     const body = factura("E320000000052");
     body.factura.total = "250000.00";
@@ -221,11 +221,11 @@ describe("envío de facturas con control de folios", () => {
     const r = await enviarFacturaElectronicaLogic(body, { userId });
     expect(r.status).toBe(200);
     const encabezado = encabezadoEnviado();
-    expect(encabezado.comprador.correo).toBe("correo-invalido");
-    expect(encabezado.comprador.envioMail).toBe("SI");
+    expect(encabezado.comprador.correo).toBeNull();
+    expect(encabezado.comprador.envioMail).toBe("NO");
   });
 
-  it("E31: el correo inválido sigue enviándose", async () => {
+  it("E31: un correo inválido no se envía", async () => {
     const userId = await empresaConCredenciales();
     const body = factura("E310000000053");
     body.factura.tipo = "31";
@@ -233,7 +233,7 @@ describe("envío de facturas con control de folios", () => {
     body.comprador.correo = "correo-invalido";
     const r = await enviarFacturaElectronicaLogic(body, { userId });
     expect(r.status).toBe(200);
-    expect(encabezadoEnviado().comprador.correo).toBe("correo-invalido");
+    expect(encabezadoEnviado().comprador.correo).toBeNull();
   });
 
   it("después del vencimiento siguen funcionando consultas y descargas", async () => {

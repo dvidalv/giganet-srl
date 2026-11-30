@@ -23,6 +23,11 @@ import User from "@/app/models/user";
 import { getComprobanteModelForUserId } from "@/lib/comprobantesStore";
 import { hashApiKey } from "@/utils/apiKey";
 import { enriquecerDatosEstatusObservaciones } from "@/utils/ecfObservacionMensajes";
+import {
+  NOMBRE_EMISOR_CLIENTE,
+  respuestaClienteSinMarcaFactory,
+  textoSinMarcaFactory,
+} from "@/utils/sinMarcaFactory";
 import axios from "axios";
 import QRCode from "qrcode";
 import { correoParaTheFactory } from "@/lib/ecf/correoConsumo";
@@ -3101,8 +3106,8 @@ const enviarFacturaASoporte = async (facturaOriginal, errorInfo) => {
     const fechaHora = new Date().toLocaleString("es-DO", {
       timeZone: "America/Santo_Domingo",
     });
-    const tipoError = textoEnvioSinMarcaFactory(errorInfo.tipo || "Error desconocido");
-    const mensajeError = textoEnvioSinMarcaFactory(errorInfo.mensaje || "N/A");
+    const tipoError = textoSinMarcaFactory(errorInfo.tipo || "Error desconocido");
+    const mensajeError = textoSinMarcaFactory(errorInfo.mensaje || "N/A");
     const esAirtime = /airtime/i.test(emisorNombre);
     const headerMarca = esAirtime ? "airtime" : "Giganet - Facturación electrónica";
 
@@ -3361,40 +3366,10 @@ async function guardarRegistroEnvio({
  * @param {Object} body - Body de la petición (emisor, comprador, factura, items, etc.)
  * @returns {Promise<{ status: number, data: Object }>}
  */
-/** En respuestas de envío de comprobante, no mencionar The Factory al cliente. */
-function textoEnvioSinMarcaFactory(texto) {
-  if (typeof texto !== "string") return texto;
-  return texto
-    .replace(/The\s*Factory\s*HKA/gi, "giganet")
-    .replace(/TheFactoryHKA/gi, "giganet")
-    .replace(/The\s*Factory/gi, "giganet")
-    .replace(/TheFactory/gi, "giganet")
-    .replace(/\bde\s+factory\b/gi, "giganet");
-}
-
-function datosEnvioSinMarcaFactory(valor) {
-  if (typeof valor === "string") return textoEnvioSinMarcaFactory(valor);
-  if (Array.isArray(valor)) return valor.map(datosEnvioSinMarcaFactory);
-  if (valor && typeof valor === "object") {
-    const out = {};
-    for (const [clave, hijo] of Object.entries(valor)) {
-      out[clave] = datosEnvioSinMarcaFactory(hijo);
-    }
-    return out;
-  }
-  return valor;
-}
-
-function respuestaEnvioCliente(resultado) {
-  if (!resultado || typeof resultado !== "object") return resultado;
-  return {
-    status: resultado.status,
-    data: datosEnvioSinMarcaFactory(resultado.data),
-  };
-}
-
 export async function enviarFacturaElectronicaLogic(body, options = {}) {
-  return respuestaEnvioCliente(await enviarFacturaElectronicaLogicInterno(body, options));
+  return respuestaClienteSinMarcaFactory(
+    await enviarFacturaElectronicaLogicInterno(body, options),
+  );
 }
 
 async function enviarFacturaElectronicaLogicInterno(body, options = {}) {
@@ -3597,7 +3572,7 @@ async function enviarFacturaElectronicaLogicInterno(body, options = {}) {
         status: httpStatus.BAD_REQUEST,
         data: {
           status: "error",
-          message: `Error de giganet: ${mensajeError}`,
+          message: `Error de ${NOMBRE_EMISOR_CLIENTE}: ${mensajeError}`,
           details: {
             codigo: response.data.codigo,
             mensajeOriginal: response.data.mensaje,
@@ -3737,8 +3712,8 @@ async function enviarFacturaElectronicaLogicInterno(body, options = {}) {
         status: httpStatus.BAD_REQUEST,
         data: {
           status: "error",
-          message: "Credenciales de giganet no configuradas o inválidas",
-          details: textoEnvioSinMarcaFactory(error.message),
+          message: `Credenciales de ${NOMBRE_EMISOR_CLIENTE} no configuradas o inválidas`,
+          details: textoSinMarcaFactory(error.message),
         },
       };
     }
@@ -3794,7 +3769,7 @@ async function enviarFacturaElectronicaLogicInterno(body, options = {}) {
       // Construir respuesta con información completa y normalizada
       const responseData = {
         status: "error",
-        message: textoEnvioSinMarcaFactory(normalizedError.message),
+        message: textoSinMarcaFactory(normalizedError.message),
         errorType: normalizedError.type,
         httpStatus: normalizedError.httpStatus,
       };
@@ -3835,7 +3810,7 @@ async function enviarFacturaElectronicaLogicInterno(body, options = {}) {
         status: httpStatusCode,
         data: {
           status: "error",
-          message: textoEnvioSinMarcaFactory(normalizedError.message),
+          message: textoSinMarcaFactory(normalizedError.message),
           errorType: normalizedError.type,
           ncf: body.factura?.ncf || null,
           sugerencia: normalizedError.type === 'THE_FACTORY_TIMEOUT' 
@@ -3856,7 +3831,7 @@ async function enviarFacturaElectronicaLogicInterno(body, options = {}) {
       data: {
         status: "error",
         message: "Error interno del servidor al procesar la factura electrónica",
-        details: textoEnvioSinMarcaFactory(error.message),
+        details: textoSinMarcaFactory(error.message),
       },
     };
   }
@@ -4545,6 +4520,12 @@ export async function syncTheFactoryBorrarSeriesFromComprobante(doc, userId) {
  * @returns {Promise<{ status: number, data: object }>}
  */
 export async function consultarEstatusDocumentoLogic(body, options = {}) {
+  return respuestaClienteSinMarcaFactory(
+    await consultarEstatusDocumentoLogicInterno(body, options),
+  );
+}
+
+async function consultarEstatusDocumentoLogicInterno(body, options = {}) {
   try {
     const { ncf, rnc, reintentar } = body ?? {};
 

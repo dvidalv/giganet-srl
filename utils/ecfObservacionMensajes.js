@@ -6,7 +6,7 @@
 /** @type {Record<string, string>} */
 const MENSAJES_OBS_POR_CODIGO = {
   7777:
-    "Secuencia reutilizable. En TheFactory esto suele indicar que el RNC emisor no tiene postulación activa o el rango e-NCF no es válido en este ambiente; revise postulación y secuencia antes de pedir otro número.",
+    "Secuencia reutilizable. Giganet SRL rechazó el comprobante: el RNC emisor no tiene postulación activa o el rango e-NCF no es válido en este ambiente; revise postulación y secuencia antes de pedir otro número.",
 };
 
 /**

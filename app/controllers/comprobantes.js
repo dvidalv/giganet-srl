@@ -22,7 +22,11 @@ import mongoose from "mongoose";
 import User from "@/app/models/user";
 import { getComprobanteModelForUserId } from "@/lib/comprobantesStore";
 import { hashApiKey } from "@/utils/apiKey";
-import { enriquecerDatosEstatusObservaciones } from "@/utils/ecfObservacionMensajes";
+import {
+  enriquecerDatosEstatusObservaciones,
+  esEnProcesoConAvisoSecuencia,
+  MENSAJE_EN_PROCESO_DGII,
+} from "@/utils/ecfObservacionMensajes";
 import {
   NOMBRE_EMISOR_CLIENTE,
   respuestaClienteSinMarcaFactory,
@@ -4608,10 +4612,11 @@ async function consultarEstatusDocumentoLogicInterno(body, options = {}) {
             ncf: ncf,
             estado: estadoNormalizado,
             estadoOriginal: estadoOriginal,
-            mensaje:
-              estatusConsulta.datosEstatus.mensaje ||
-              estatusConsulta.datosEstatus.description ||
-              "Sin mensaje",
+            mensaje: esEnProcesoConAvisoSecuencia(estatusConsulta.datosEstatus)
+              ? MENSAJE_EN_PROCESO_DGII
+              : estatusConsulta.datosEstatus.mensaje ||
+                estatusConsulta.datosEstatus.description ||
+                "Sin mensaje",
             fechaConsulta: estatusConsulta.timestamp,
             datosCompletos: estatusConsulta.datosEstatus,
             ...(mensajeAdicional && { advertencia: mensajeAdicional }),

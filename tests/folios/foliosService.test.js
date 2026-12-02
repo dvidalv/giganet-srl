@@ -33,6 +33,7 @@ import {
   reservarFolio,
 } from "@/lib/folios/foliosService";
 import { BLOQUEOS_FOLIOS } from "@/lib/folios/mensajes";
+import { proyeccionConsumo } from "@/lib/folios/estado";
 import {
   ADMIN,
   crearEmpresa,
@@ -565,7 +566,7 @@ describe("alerta mínima por email", () => {
     expect(await FolioAlerta.countDocuments({ tipo: "MINIMO" })).toBe(1);
   });
 
-  it("una asignación nueva rearma la alerta y el siguiente cruce vuelve a avisar", async () => {
+  it("una asignación nueva rearma la alerta y el siguiente cruce vuelve a avisar sobre el bloque nuevo", async () => {
     const { empresaId, contrato } = await empresaControlada({ cantidad: 100, asignados: 10, ...VIGENCIA });
     await ajustarConsumo({ empresaId, contratoId: contrato.id, cantidad: 9, motivo: "Carga", admin: ADMIN });
     expect(sendEmail).toHaveBeenCalledTimes(1);
@@ -574,12 +575,53 @@ describe("alerta mínima por email", () => {
     expect(await alertaMinima(contrato.id)).toBeNull();
     expect(await FolioAuditoria.countDocuments({ accion: "ALERTA_MINIMA_REARMADA" })).toBe(1);
 
-    await ajustarConsumo({ empresaId, contratoId: contrato.id, cantidad: 4, motivo: "Carga", admin: ADMIN });
+    await ajustarConsumo({ empresaId, contratoId: contrato.id, cantidad: 7, motivo: "Carga", admin: ADMIN });
     expect(await alertaMinima(contrato.id)).toBeNull();
     await ajustarConsumo({ empresaId, contratoId: contrato.id, cantidad: 1, motivo: "Carga", admin: ADMIN });
     expect(await alertaMinima(contrato.id)).not.toBeNull();
     expect(sendEmail).toHaveBeenCalledTimes(2);
-    expect(sendEmail.mock.calls[1][0].subject).toContain("(6 disponibles)");
+    expect(sendEmail.mock.calls[1][0].subject).toContain("(3 disponibles)");
+  });
+
+  it("calcula el 30 % sobre el bloque asignado más reciente, no sobre el total asignado", async () => {
+    const { empresaId, contrato } = await empresaControlada({ cantidad: 20000, asignados: 5000, ...VIGENCIA });
+    await registrarAsignacion({ empresaId, contratoId: contrato.id, cantidad: 5000, admin: ADMIN });
+    expect((await contratoDb(contrato.id)).ultimoBloque).toBe(5000);
+    expect((await obtenerResumenEmpresa(empresaId)).alertaMinima).toMatchObject({
+      pct: 30,
+      limite: 10000,
+      bloque: 5000,
+      umbral: 1500,
+    });
+
+    await ajustarConsumo({ empresaId, contratoId: contrato.id, cantidad: 7055, motivo: "Carga", admin: ADMIN });
+    expect(await alertaMinima(contrato.id)).toBeNull();
+    await ajustarConsumo({ empresaId, contratoId: contrato.id, cantidad: 1444, motivo: "Carga", admin: ADMIN });
+    expect(await alertaMinima(contrato.id)).toBeNull();
+
+    await ajustarConsumo({ empresaId, contratoId: contrato.id, cantidad: 1, motivo: "Carga", admin: ADMIN });
+    const alerta = await alertaMinima(contrato.id);
+    expect(alerta.mensaje).toContain("bloque de 5,000");
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const [email] = sendEmail.mock.calls[0];
+    expect(email.subject).toContain("(1,500 disponibles)");
+    expect(email.htmlContent).toContain("1,500 del bloque de 5,000");
+
+    await registrarAsignacion({ empresaId, contratoId: contrato.id, cantidad: 5000, admin: ADMIN });
+    expect(await alertaMinima(contrato.id)).toBeNull();
+    await ajustarConsumo({ empresaId, contratoId: contrato.id, cantidad: 4999, motivo: "Carga", admin: ADMIN });
+    expect(await alertaMinima(contrato.id)).toBeNull();
+    await ajustarConsumo({ empresaId, contratoId: contrato.id, cantidad: 1, motivo: "Carga", admin: ADMIN });
+    expect(await alertaMinima(contrato.id)).not.toBeNull();
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it("recalcular contadores toma el último bloque registrado", async () => {
+    const { empresaId, contrato } = await empresaControlada({ cantidad: 20000, asignados: 5000, ...VIGENCIA });
+    await registrarAsignacion({ empresaId, contratoId: contrato.id, cantidad: 3000, admin: ADMIN });
+    await FolioContrato.updateOne({ _id: contrato.id }, { $set: { ultimoBloque: 0 } });
+    const r = await recalcularContadores({ empresaId, contratoId: contrato.id, admin: ADMIN });
+    expect(r).toMatchObject({ asignados: 8000, ultimoBloque: 3000 });
   });
 
   it("un fallo de Brevo no afecta la emisión y el cron reintenta el email", async () => {
@@ -632,6 +674,71 @@ describe("alerta mínima por email", () => {
 
     const legada = await crearEmpresaLegada();
     expect((await obtenerResumenEmpresa(legada)).alertaMinima.pct).toBe(30);
+  });
+});
+
+describe("proyección de consumo", () => {
+  const AIRTIME = {
+    estado: "activo",
+    cantidadContratada: 20000,
+    consumidos: 7055,
+    reservados: 1,
+    ultimoBloque: 5000,
+    fechaInicio: "2026-08-11",
+    fechaVencimiento: "2027-08-11",
+  };
+  const HOY = "2026-12-01";
+
+  it("proyecta agotamiento y compra faltante para el año al ritmo de los últimos 30 días", () => {
+    const p = proyeccionConsumo(
+      AIRTIME,
+      { consumoVentana: 2043, diasVentana: 30, primeraAsignacion: "2026-08-11" },
+      HOY,
+    );
+    expect(p).toMatchObject({
+      restante: 12944,
+      agotaEn: "2027-06-09",
+      finAnio: "2027-08-11",
+      cubreAnio: false,
+      faltante: 4286,
+      comprarSugerido: 5000,
+    });
+    expect(p.promedioDiario).toBeCloseTo(68.1, 5);
+  });
+
+  it("indica cobertura del año, sin consumo o contrato fuera de uso", () => {
+    const lento = proyeccionConsumo(AIRTIME, { consumoVentana: 300, diasVentana: 30, primeraAsignacion: "2026-08-11" }, HOY);
+    expect(lento).toMatchObject({ cubreAnio: true, faltante: 0, comprarSugerido: 0 });
+
+    const quieto = proyeccionConsumo(AIRTIME, { consumoVentana: 0, diasVentana: 30, primeraAsignacion: null }, HOY);
+    expect(quieto).toMatchObject({ promedioDiario: 0, agotaEn: null, cubreAnio: true, finAnio: "2027-08-11" });
+
+    const sinBloque = proyeccionConsumo(
+      { ...AIRTIME, ultimoBloque: 0 },
+      { consumoVentana: 2043, diasVentana: 30, primeraAsignacion: "2026-08-11" },
+      HOY,
+    );
+    expect(sinBloque.comprarSugerido).toBe(5000);
+
+    expect(proyeccionConsumo({ ...AIRTIME, estado: "cancelado" }, { consumoVentana: 10, diasVentana: 30 }, HOY)).toBeNull();
+    expect(proyeccionConsumo(AIRTIME, { consumoVentana: 10, diasVentana: 30 }, "2027-08-12")).toBeNull();
+  });
+
+  it("el resumen de la empresa incluye la proyección de los contratos en uso", async () => {
+    const VIGENCIA = { inicio: "2026-01-01", vence: "2099-12-31" };
+    const { empresaId, contrato } = await empresaControlada({ cantidad: 1000, asignados: 100, ...VIGENCIA });
+    for (let i = 1; i <= 5; i += 1) {
+      expect((await emitir(empresaId, `E32${String(i).padStart(10, "0")}`, new Date())).permitido).toBe(true);
+    }
+    const resumen = await obtenerResumenEmpresa(empresaId);
+    const c = resumen.contratos.find((x) => x.id === contrato.id);
+    expect(c.proyeccion).toMatchObject({
+      diasVentana: 1,
+      consumoVentana: 5,
+      promedioDiario: 5,
+      restante: 995,
+      finAnio: "2027-01-01",
+    });
   });
 });
 

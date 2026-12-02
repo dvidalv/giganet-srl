@@ -94,14 +94,14 @@ function pctValido(valor) {
   return Number.isInteger(n) && n >= 1 && n <= ALERTA_MINIMA_PCT_MAX ? n : null;
 }
 
-function textoAlertaMinima(pct, limite) {
+function textoAlertaMinima(pct, bloque, disponible) {
   if (!pct) return "Desactivada: no se enviarán emails de folios bajos para esta empresa.";
-  if (!limite) {
-    return `Se enviará un email a Giganet cuando quede el ${pct} % o menos de los folios emitibles del contrato en uso (aún sin folios asignados).`;
+  if (!bloque) {
+    return `Se enviará un email a Giganet cuando quede el ${pct} % o menos del bloque asignado en uso (aún sin folios asignados).`;
   }
-  const umbral = Math.ceil((limite * pct) / 100);
+  const umbral = Math.ceil((bloque * pct) / 100);
   const cantidad = umbral === 1 ? "quede 1 folio" : `queden ${formatNumero(umbral)} folios`;
-  return `Se enviará un email a Giganet cuando ${cantidad} o menos (${pct} % de ${formatNumero(limite)}).`;
+  return `Bloque actual: ${formatNumero(bloque)} folios, quedan ${formatNumero(disponible)}. Se enviará un email a Giganet cuando ${cantidad} o menos (${pct} % del bloque); cada asignación nueva rearma la alerta.`;
 }
 
 function hayContratoUtil(contratos) {
@@ -434,6 +434,12 @@ export default function EmpresaFoliosPanel({ userId, onModalidadChange }) {
             <div className={styles.metric}>
               <p className={styles.metricLabel}>Disponibles para emitir</p>
               <p className={styles.metricValue}>{formatNumero(actual.disponible)}</p>
+              {resumen.alertaMinima?.umbral != null && (
+                <p className={styles.metricHint}>
+                  Umbral de alerta: {formatNumero(resumen.alertaMinima.umbral)} ({resumen.alertaMinima.pct} % del
+                  bloque de {formatNumero(resumen.alertaMinima.bloque)})
+                </p>
+              )}
             </div>
             <div className={styles.metric}>
               <p className={styles.metricLabel}>Consumidos</p>
@@ -519,7 +525,8 @@ export default function EmpresaFoliosPanel({ userId, onModalidadChange }) {
             <p id="alerta-minima-ayuda" className={styles.alertaMinimaHint} aria-live="polite">
               {textoAlertaMinima(
                 pctDraft.trim() === "" ? null : pctValido(pctDraft),
-                resumen.alertaMinima?.limite ?? 0,
+                resumen.alertaMinima?.bloque ?? 0,
+                resumen.alertaMinima?.disponible ?? 0,
               )}
             </p>
             {alertaError && (
@@ -822,6 +829,7 @@ export default function EmpresaFoliosPanel({ userId, onModalidadChange }) {
                   userId={userId}
                   contrato={c}
                   hoy={resumen.hoy}
+                  umbralAlerta={c.id === actual?.id ? resumen.alertaMinima?.umbral : null}
                   onChanged={onContratoCambiado}
                   onRenovar={abrirFormulario}
                   disabled={ocupado}

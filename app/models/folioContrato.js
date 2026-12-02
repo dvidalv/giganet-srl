@@ -43,6 +43,8 @@ const folioContratoSchema = new mongoose.Schema(
       match: [DIA_REGEX, "Fecha de vencimiento inválida (YYYY-MM-DD)"],
     },
     asignados: { type: Number, default: 0, min: 0 },
+    /** Cantidad de la última asignación registrada: base del % de la alerta mínima (0 = usar el límite emitible). */
+    ultimoBloque: { type: Number, default: 0, min: 0 },
     consumidos: { type: Number, default: 0, min: 0 },
     reservados: { type: Number, default: 0, min: 0 },
     /** Folios emitidos antes de activar el control (empresas que ya venían emitiendo); incluido en `consumidos`. */

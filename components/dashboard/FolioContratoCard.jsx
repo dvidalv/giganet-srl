@@ -20,6 +20,25 @@ const ESTADO_CONSUMO = {
   reservado: "En proceso",
 };
 
+function redondearCentenas(n) {
+  return n >= 100 ? Math.round(n / 100) * 100 : n;
+}
+
+function textoProyeccion(p) {
+  const ventana =
+    p.diasVentana >= 30 ? "últimos 30 días" : `últimos ${p.diasVentana} día${p.diasVentana === 1 ? "" : "s"}`;
+  if (p.promedioDiario <= 0) {
+    return `Sin consumo en los ${ventana}: no hay ritmo para proyectar.`;
+  }
+  const promedio =
+    p.promedioDiario >= 10 ? formatNumero(Math.round(p.promedioDiario)) : p.promedioDiario.toFixed(1);
+  const base = `Promedio: ${promedio} folios/día (${ventana}). Los ${formatNumero(p.restante)} contratados que quedan se agotan el ${formatDia(p.agotaEn)}.`;
+  if (p.cubreAnio) {
+    return `${base} Alcanzan para el año (hasta el ${formatDia(p.finAnio)}).`;
+  }
+  return `${base} Le faltarían ~${formatNumero(redondearCentenas(p.faltante))} para completar el año (hasta el ${formatDia(p.finAnio)}); necesitaría comprar ~${formatNumero(p.comprarSugerido)} más.`;
+}
+
 function draftDesdeContrato(c) {
   return {
     cantidadContratada: String(c.cantidadContratada),
@@ -33,7 +52,7 @@ function draftDesdeContrato(c) {
   };
 }
 
-export default function FolioContratoCard({ userId, contrato, hoy, onChanged, onRenovar, disabled }) {
+export default function FolioContratoCard({ userId, contrato, hoy, umbralAlerta = null, onChanged, onRenovar, disabled }) {
   const base = `/api/users/${userId}/folios/contratos/${contrato.id}`;
   const [modo, setModo] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -238,7 +257,12 @@ export default function FolioContratoCard({ userId, contrato, hoy, onChanged, on
         </div>
         <div>
           <dt>Disponibles</dt>
-          <dd>{formatNumero(contrato.disponible)}</dd>
+          <dd>
+            {formatNumero(contrato.disponible)}
+            {umbralAlerta != null && (
+              <span className={styles.subtle}> · umbral: {formatNumero(umbralAlerta)}</span>
+            )}
+          </dd>
         </div>
         <div>
           <dt>Saldo The Factory</dt>
@@ -253,6 +277,15 @@ export default function FolioContratoCard({ userId, contrato, hoy, onChanged, on
           </dd>
         </div>
       </dl>
+
+      {contrato.proyeccion && (
+        <p
+          className={`${styles.note} ${contrato.proyeccion.cubreAnio ? "" : styles.noteWarn}`}
+          style={{ margin: "0.85rem 0" }}
+        >
+          <strong>Proyección de consumo.</strong> {textoProyeccion(contrato.proyeccion)}
+        </p>
+      )}
 
       <div className={compStyles.compActions}>
         {!cancelado && !vencido && (

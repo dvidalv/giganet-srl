@@ -4,6 +4,9 @@ import { auth } from "@/auth";
 import { hashApiKey } from "@/utils/apiKey";
 import { enviarFacturaElectronicaLogic } from "@/app/controllers/comprobantes";
 
+// Autenticación (15 s) + Enviar a The Factory (60 s): el default de Vercel (15 s) corta el envío.
+export const maxDuration = 120;
+
 /**
  * Resumen seguro para logs (sin volcar el JSON completo en la ruta).
  * @param {unknown} body

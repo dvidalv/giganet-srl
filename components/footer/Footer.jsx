@@ -94,7 +94,11 @@ function Footer() {
 
 			<div className="footer_bottom">
 				<div className="contenedor">
-					<p>&copy; {new Date().getFullYear()} Giganet S.R.L. Todos los derechos reservados.</p>
+					<p>
+						&copy; {new Date().getFullYear()} Giganet S.R.L. Todos los derechos reservados.
+						<span className="footer_legal_sep" aria-hidden="true"> · </span>
+						<Link href="/privacidad" className="footer_legal_link">Privacidad</Link>
+					</p>
 				</div>
 			</div>
 		</footer>

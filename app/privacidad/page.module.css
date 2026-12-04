@@ -1,0 +1,89 @@
+.privacidad {
+  box-sizing: border-box;
+  padding: calc(var(--fixedTopOffset) + 2rem) 1.25rem 4rem;
+  padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
+  background: #f7f7f8;
+  color: #1f2933;
+  font-family: var(--font-primary);
+}
+
+.documento {
+  max-width: 760px;
+  margin: 0 auto;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 2rem 1.25rem;
+  line-height: 1.65;
+}
+
+.encabezado {
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.titulo {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  color: #111827;
+}
+
+.actualizacion {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #6b7280;
+}
+
+.seccion + .seccion {
+  margin-top: 1.75rem;
+}
+
+.seccion h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+  color: #111827;
+}
+
+.seccion p {
+  margin: 0 0 0.75rem;
+}
+
+.seccion ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.seccion li + li {
+  margin-top: 0.25rem;
+}
+
+.seccion a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.seccion a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.direccion {
+  font-size: 0.875rem;
+  color: #6b7280;
+}
+
+@media (min-width: 768px) {
+  .documento {
+    padding: 3rem;
+  }
+
+  .titulo {
+    font-size: 2.25rem;
+  }
+}

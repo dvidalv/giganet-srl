@@ -14,6 +14,7 @@ const EXISTING_ROUTES = [
   "/dashboard",
   "/encuesta",
   "/dgii-intake",
+  "/privacidad",
 ]
 
 // Rutas públicas (no requieren autenticación)
@@ -28,6 +29,7 @@ const PUBLIC_ROUTES = [
   "/reset-password",
   "/encuesta",
   "/dgii-intake",
+  "/privacidad",
 ]
 
 function routeExists(pathname) {

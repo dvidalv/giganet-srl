@@ -206,6 +206,17 @@
 	line-height: inherit;
 }
 
+.footer_bottom .footer_legal_link {
+	color: inherit;
+	text-decoration: none;
+}
+
+.footer_bottom .footer_legal_link:hover,
+.footer_bottom .footer_legal_link:focus-visible {
+	color: #9ca3af;
+	text-decoration: underline;
+}
+
 @media (max-width: 767px) {
 	.footer_modern {
 		padding: 2.5rem 0 0;

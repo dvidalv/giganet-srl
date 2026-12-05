@@ -4,12 +4,13 @@ import User from "@/app/models/user";
 import { createComprobanteSequence } from "@/lib/createComprobanteSequence";
 import {
   claveDedupSolicitud,
+  corregirFilaAnteSeriesExistentes,
   deduplicarFilasPorSolicitud,
   enriquecerFilaConSolicitudAutorizacion,
   existeSecuenciaPorSolicitud,
-  existeSecuenciaSolapada,
   validarFilaParaCrear,
 } from "@/lib/comprobantes/dgiiImport";
+import { getComprobanteModel } from "@/app/models/comprobante";
 import { connectDB } from "@/lib/mongoDB";
 
 export const runtime = "nodejs";
@@ -69,10 +70,21 @@ export async function POST(request, { params }) {
     }
 
     const resultados = [];
-    const vistasSolicitud = new Set();
+    /** Solo solicitudes que SÍ se crearon en este request (no omisiones). */
+    const creadasSolicitud = new Set();
     const filasEnriquecidas = filas.map(enriquecerFilaConSolicitudAutorizacion);
     const filasDedup = deduplicarFilasPorSolicitud(filasEnriquecidas);
     let omitidasPorSolicitud = filas.length - filasDedup.length;
+
+    const Comprobante = await getComprobanteModel(false);
+    const seriesExistentes = await Comprobante.find({
+      usuario: id,
+      rnc,
+    })
+      .select("tipo_comprobante numero_inicial numero_final")
+      .lean();
+    /** Rangos creados en este batch (para no solapar entre filas del mismo POST). */
+    const seriesEnBatch = [];
 
     for (const fila of filasDedup) {
       const validado = validarFilaParaCrear(fila, { rnc, razonSocial });
@@ -95,7 +107,8 @@ export async function POST(request, { params }) {
         .trim()
         .replace(/\D/g, "");
 
-      if (solKey && vistasSolicitud.has(solKey)) {
+      // Solo bloquear si otra fila con la misma sol/aut ya se CREÓ en este request.
+      if (solKey && creadasSolicitud.has(solKey)) {
         omitidasPorSolicitud += 1;
         resultados.push({
           ok: true,
@@ -104,7 +117,7 @@ export async function POST(request, { params }) {
           numero_inicial: validado.body.numero_inicial,
           numero_final: validado.body.numero_final,
           message:
-            "Omitida: misma solicitud y autorización ya procesadas en esta importación.",
+            "Omitida: misma solicitud y autorización ya creadas en esta importación.",
         });
         continue;
       }
@@ -118,7 +131,6 @@ export async function POST(request, { params }) {
         });
         if (existe) {
           omitidasPorSolicitud += 1;
-          if (solKey) vistasSolicitud.add(solKey);
           resultados.push({
             ok: true,
             omitida: true,
@@ -132,43 +144,52 @@ export async function POST(request, { params }) {
         }
       }
 
-      const solapa = await existeSecuenciaSolapada({
-        userId: id,
-        rnc,
-        tipoComprobante: validado.body.tipo_comprobante,
-        numeroInicial: validado.body.numero_inicial,
-        numeroFinal: validado.body.numero_final,
-      });
-      if (solapa) {
-        omitidasPorSolicitud += 1;
-        if (solKey) vistasSolicitud.add(solKey);
+      const ajustado = corregirFilaAnteSeriesExistentes(validado.body, [
+        ...seriesExistentes,
+        ...seriesEnBatch,
+      ]);
+      if (!ajustado.ok) {
         resultados.push({
-          ok: true,
-          omitida: true,
+          ok: false,
           tipo_comprobante: validado.body.tipo_comprobante,
           numero_inicial: validado.body.numero_inicial,
           numero_final: validado.body.numero_final,
-          message:
-            "Omitida: ya existe una secuencia de producción con rango solapado para este tipo.",
+          error: ajustado.error,
         });
         continue;
       }
 
-      const r = await createComprobanteSequence(id, validado.body, {
+      const bodyCrear = {
+        ...validado.body,
+        numero_inicial: ajustado.fila.numero_inicial,
+        numero_final: ajustado.fila.numero_final,
+      };
+
+      const r = await createComprobanteSequence(id, bodyCrear, {
         forceProduction: true,
       });
       if (r.status === 200) {
-        if (solKey) vistasSolicitud.add(solKey);
+        if (solKey) creadasSolicitud.add(solKey);
+        seriesEnBatch.push({
+          tipo_comprobante: bodyCrear.tipo_comprobante,
+          numero_inicial: bodyCrear.numero_inicial,
+          numero_final: bodyCrear.numero_final,
+        });
         resultados.push({
           ok: true,
-          tipo_comprobante: validado.body.tipo_comprobante,
-          numero_inicial: validado.body.numero_inicial,
-          numero_final: validado.body.numero_final,
-          cantidad:
-            validado.body.numero_final - validado.body.numero_inicial + 1,
+          tipo_comprobante: bodyCrear.tipo_comprobante,
+          numero_inicial: bodyCrear.numero_inicial,
+          numero_final: bodyCrear.numero_final,
+          cantidad: bodyCrear.numero_final - bodyCrear.numero_inicial + 1,
           id: r.json?.data?._id ? String(r.json.data._id) : null,
           tf_serie: r.json?.data?.tf_serie || null,
-          message: r.json?.message || "Creada",
+          corregida: ajustado.corregida || false,
+          message: [
+            ajustado.corregida ? ajustado.message : null,
+            r.json?.message || "Creada",
+          ]
+            .filter(Boolean)
+            .join(" "),
           theFactorySync: r.json?.theFactorySync
             ? { ok: !!r.json.theFactorySync.ok, message: r.json.theFactorySync.message }
             : null,
@@ -178,13 +199,12 @@ export async function POST(request, { params }) {
         /superpuest/i.test(String(r.json?.error || ""))
       ) {
         omitidasPorSolicitud += 1;
-        if (solKey) vistasSolicitud.add(solKey);
         resultados.push({
           ok: true,
           omitida: true,
-          tipo_comprobante: validado.body.tipo_comprobante,
-          numero_inicial: validado.body.numero_inicial,
-          numero_final: validado.body.numero_final,
+          tipo_comprobante: bodyCrear.tipo_comprobante,
+          numero_inicial: bodyCrear.numero_inicial,
+          numero_final: bodyCrear.numero_final,
           message:
             "Omitida: ya existe una secuencia de producción con rango solapado para este tipo.",
           details: r.json?.error || null,
@@ -192,9 +212,9 @@ export async function POST(request, { params }) {
       } else {
         resultados.push({
           ok: false,
-          tipo_comprobante: validado.body.tipo_comprobante,
-          numero_inicial: validado.body.numero_inicial,
-          numero_final: validado.body.numero_final,
+          tipo_comprobante: bodyCrear.tipo_comprobante,
+          numero_inicial: bodyCrear.numero_inicial,
+          numero_final: bodyCrear.numero_final,
           error: r.json?.error || "Error al crear la secuencia",
           details: r.json?.details || null,
         });

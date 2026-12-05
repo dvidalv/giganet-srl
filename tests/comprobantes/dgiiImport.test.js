@@ -4,6 +4,8 @@ import {
   parseCantidadAprobada,
   normalizarFechaDia,
   normalizarFilaExtraida,
+  resolverRangoDesdeNcfYCantidad,
+  corregirFilaAnteSeriesExistentes,
   validarFilaParaCrear,
   claveDedupSolicitud,
   deduplicarFilasPorSolicitud,
@@ -109,6 +111,64 @@ describe("dgiiImport helpers", () => {
     });
     expect(sinCantidad.numero_final).toBe(1000000);
     expect(sinCantidad.cantidad).toBe(1000000);
+  });
+
+  it("recupera desde truncado por OCR (1 en vez de 101) anclando en hasta + cantidad", () => {
+    // Panel real: E310000000101–E310000000460, cantidad 360; OCR lee desde=1
+    const f = normalizarFilaExtraida({
+      tipoComprobante: "31",
+      numeroDesde: "E310000000001",
+      numeroHasta: "E310000000460",
+      cantidadAprobada: 360,
+      fechaSolicitud: "05/12/2026",
+      fechaVencimiento: "31/12/2027",
+      noSolicitud: "6010220915",
+      noAutorizacion: "6005876142",
+    });
+    expect(f).toMatchObject({
+      tipo_comprobante: "31",
+      numero_inicial: 101,
+      numero_final: 460,
+      cantidad: 360,
+    });
+
+    const desde = parseNcfE("E310000000001");
+    const hasta = parseNcfE("E310000000460");
+    expect(resolverRangoDesdeNcfYCantidad(desde, hasta, 360)).toEqual({
+      numero_inicial: 101,
+      numero_final: 460,
+      cantidad: 360,
+    });
+  });
+
+  it("corrige o rechaza solape con series existentes del mismo tipo", () => {
+    const existentes = [
+      { tipo_comprobante: "31", numero_inicial: 1, numero_final: 100 },
+    ];
+
+    const corregida = corregirFilaAnteSeriesExistentes(
+      {
+        tipo_comprobante: "31",
+        numero_inicial: 1,
+        numero_final: 360,
+        numero_desde: "E310000000001",
+        numero_hasta: "E310000000360",
+      },
+      existentes,
+    );
+    expect(corregida.ok).toBe(true);
+    expect(corregida.corregida).toBe(true);
+    expect(corregida.fila).toMatchObject({
+      numero_inicial: 101,
+      numero_final: 460,
+    });
+
+    const duplicada = corregirFilaAnteSeriesExistentes(
+      { tipo_comprobante: "31", numero_inicial: 1, numero_final: 100 },
+      existentes,
+    );
+    expect(duplicada.ok).toBe(false);
+    expect(duplicada.error).toMatch(/cubierto/i);
   });
 
   it("valida fila para crear", () => {

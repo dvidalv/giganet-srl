@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import User from "@/app/models/user";
 import {
+  corregirFilaAnteSeriesExistentes,
   extraerSeriesEDesdeImagenes,
   fusionarExtraccionesPorImagen,
   isDgiiVisionConfigured,
 } from "@/lib/comprobantes/dgiiImport";
+import { getComprobanteModel } from "@/app/models/comprobante";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -108,7 +110,27 @@ export async function POST(request, { params }) {
     for (const img of images) {
       porImagen.push(await extraerSeriesEDesdeImagenes([img]));
     }
-    const filas = fusionarExtraccionesPorImagen(porImagen);
+    let filas = fusionarExtraccionesPorImagen(porImagen);
+
+    // Ajuste preventivo vs series de producción ya cargadas (p. ej. OCR dejó desde=1).
+    try {
+      const Comprobante = await getComprobanteModel(false);
+      const existentes = await Comprobante.find({
+        usuario: id,
+        rnc,
+      })
+        .select("tipo_comprobante numero_inicial numero_final")
+        .lean();
+      if (existentes.length) {
+        filas = filas.map((fila) => {
+          const r = corregirFilaAnteSeriesExistentes(fila, existentes);
+          return r.ok ? r.fila : fila;
+        });
+      }
+    } catch (adjErr) {
+      console.warn("importar-dgii/extraer: ajuste anti-solape omitido:", adjErr);
+    }
+
     return NextResponse.json({
       empresa: {
         id: String(user._id),

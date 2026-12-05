@@ -1150,17 +1150,15 @@ export default function ComprobantesList() {
                           <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
                         </svg>
                       </Link>
-                      {disponibles > 0 && (
-                        <button
-                          type="button"
-                          className={`${styles.actionBtn} ${styles.actionBtnAnular}`}
-                          title="Anular secuencias"
-                          aria-label="Anular secuencias no usadas"
-                          onClick={() => openAnularModal(c)}
-                          disabled={anulandoId === (c.id ?? c._id)}>
-                          <FaBan size={16} aria-hidden />
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        className={`${styles.actionBtn} ${styles.actionBtnAnular}`}
+                        title="Anular secuencias"
+                        aria-label="Anular secuencias no usadas"
+                        onClick={() => openAnularModal(c)}
+                        disabled={anulandoId === (c.id ?? c._id)}>
+                        <FaBan size={16} aria-hidden />
+                      </button>
                       <button
                         type="button"
                         className={`${styles.actionBtn} ${styles.actionBtnDanger}`}

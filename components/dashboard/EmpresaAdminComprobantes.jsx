@@ -287,11 +287,34 @@ export default function EmpresaAdminComprobantes({
   }, [pendingAjustar, tfSeriesPayload]);
 
   const openAnularModal = (row) => {
-    const proximo = proximoDe(row);
+    // Prefer the clicked series; if several share the same tipo, keep the row whose
+    // range contains this series' numbers (normally the row itself).
+    const tipo = String(row.tipo_comprobante ?? row.tipo ?? "").trim();
+    const ini = Number(row.numero_inicial ?? 0);
     const fin = Number(row.numero_final ?? 0);
-    setPendingAnular(row);
-    setAnularNcfDesde(formatearNCF(row.prefijo ?? "E", row.tipo_comprobante, proximo));
-    setAnularNcfHasta(formatearNCF(row.prefijo ?? "E", row.tipo_comprobante, fin));
+    const serie =
+      rows.find((r) => {
+        const t = String(r.tipo_comprobante ?? r.tipo ?? "").trim();
+        if (t !== tipo) return false;
+        const a = Number(r.numero_inicial ?? 0);
+        const b = Number(r.numero_final ?? 0);
+        return (
+          Number.isInteger(a) &&
+          Number.isInteger(b) &&
+          a <= ini &&
+          b >= fin &&
+          Number.isInteger(ini) &&
+          Number.isInteger(fin)
+        );
+      }) || row;
+
+    const desde = Number(serie.numero_inicial ?? 0);
+    const hasta = Number(serie.numero_final ?? 0);
+    const prefijo = serie.prefijo ?? "E";
+    const tipoDoc = serie.tipo_comprobante ?? serie.tipo;
+    setPendingAnular(serie);
+    setAnularNcfDesde(formatearNCF(prefijo, tipoDoc, desde));
+    setAnularNcfHasta(formatearNCF(prefijo, tipoDoc, hasta));
     setAnularError(null);
     setRowMessage(null);
   };
@@ -836,16 +859,14 @@ export default function EmpresaAdminComprobantes({
                   >
                     {isEditing ? "Cerrar" : "Editar / ajustar"}
                   </button>
-                  {Number(row.numeros_disponibles ?? 0) > 0 && (
-                    <button
-                      type="button"
-                      className={styles.compBtnDanger}
-                      onClick={() => openAnularModal(row)}
-                      disabled={!!savingId || deletingId === id || !!anulandoId}
-                    >
-                      <FaBan size={12} aria-hidden /> Anular NCF
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className={styles.compBtnDanger}
+                    onClick={() => openAnularModal(row)}
+                    disabled={!!savingId || deletingId === id || !!anulandoId}
+                  >
+                    <FaBan size={12} aria-hidden /> Anular NCF
+                  </button>
                   <button
                     type="button"
                     className={styles.compBtnDanger}

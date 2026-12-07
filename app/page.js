@@ -4,7 +4,6 @@ import Image from "next/image";
 import AppsShowcase from "@/components/AppsShowcase";
 import ClientsCarousel from "@/components/ClientsCarousel";
 import TestimonialsSection from "@/components/TestimonialsSection";
-import DgiiPromoBanner from "@/components/DgiiPromoBanner";
 import { getPublicTestimonials } from "@/lib/encuestas/getPublicTestimonials";
 import {
   FaArrowRight,
@@ -111,7 +110,6 @@ export default async function Home() {
         <div className={styles.heroOrb} aria-hidden />
 
         <div className={styles.heroInner}>
-          <DgiiPromoBanner />
           <div className={styles.heroContent}>
             <div className={styles.heroText}>
               <div className={styles.badgePill}>

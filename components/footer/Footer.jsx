@@ -47,6 +47,7 @@ function Footer() {
 						<li><Link href="/#servicios">Servicios</Link></li>
 						<li><Link href="/#especialidades">Especialidades</Link></li>
 						<li><Link href="/planes">planes de facturación electrónica</Link></li>
+						<li><Link href="/pathlab">PathLab Pro — planes</Link></li>
 						<li><Link href="/#aplicaciones">Aplicaciones</Link></li>
 						<li><Link href="/#clientes">Clientes</Link></li>
 						<li><Link href="/contacto">Contacto</Link></li>

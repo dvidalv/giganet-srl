@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import styles from "./AppsShowcase.module.css";
 
 const apps = [
@@ -20,6 +21,8 @@ const apps = [
       "Sistema de información de laboratorio patológico con trazabilidad completa de estudios.",
     image: "/images-de-apps/pathlab-pro.png",
     imageBig: "/images-de-apps/apps-big/pathlab-pro.png",
+    detailsHref: "/pathlab",
+    detailsLabel: "Ver detalles",
   },
   {
     name: "ConsultaPro",
@@ -88,34 +91,50 @@ export default function AppsShowcase() {
   return (
     <>
       <div className={styles.grid}>
-        {apps.map((app) => (
-          <article key={app.name} className={styles.card}>
-            <button
-              type="button"
-              className={styles.imageButton}
-              onClick={() => setSelected(app)}
-              aria-label={`Ver captura ampliada de ${app.name}`}
-            >
-              <div className={styles.imageWrapper}>
-                <Image
-                  src={app.image}
-                  alt={`Captura de pantalla de ${app.name}`}
-                  fill
-                  sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                  className={styles.image}
-                />
-                <span className={styles.zoomHint} aria-hidden="true">
-                  Ver detalle
-                </span>
-              </div>
-            </button>
-            <div className={styles.cardBody}>
-              <span className={styles.category}>{app.category}</span>
-              <h3 className={styles.appName}>{app.name}</h3>
-              <p className={styles.description}>{app.description}</p>
+        {apps.map((app) => {
+          const media = (
+            <div className={styles.imageWrapper}>
+              <Image
+                src={app.image}
+                alt={`Captura de pantalla de ${app.name}`}
+                fill
+                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                className={styles.image}
+              />
+              <span className={styles.zoomHint} aria-hidden="true">
+                {app.detailsLabel || "Ver detalle"}
+              </span>
             </div>
-          </article>
-        ))}
+          );
+
+          return (
+            <article key={app.name} className={styles.card}>
+              {app.detailsHref ? (
+                <Link
+                  href={app.detailsHref}
+                  className={styles.imageButton}
+                  aria-label={`${app.detailsLabel || "Ver detalles"} de ${app.name}`}
+                >
+                  {media}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.imageButton}
+                  onClick={() => setSelected(app)}
+                  aria-label={`Ver captura ampliada de ${app.name}`}
+                >
+                  {media}
+                </button>
+              )}
+              <div className={styles.cardBody}>
+                <span className={styles.category}>{app.category}</span>
+                <h3 className={styles.appName}>{app.name}</h3>
+                <p className={styles.description}>{app.description}</p>
+              </div>
+            </article>
+          );
+        })}
       </div>
 
       {selected && (

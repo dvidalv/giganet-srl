@@ -11,13 +11,23 @@ import {
   getPlanBySlug,
   mensajeInteresPlan,
 } from "@/lib/folios/planesCatalogo";
+import {
+  formatPathlabRD,
+  formatSucursalesPathlab,
+  formatUsuariosPathlab,
+  getPathlabPlanBySlug,
+  mensajeInteresPathlab,
+} from "@/lib/pathlab/planesCatalogo";
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
 function ContactoForm() {
   const searchParams = useSearchParams();
   const plan = getPlanBySlug(searchParams.get("plan"));
-  const mensajePlan = mensajeInteresPlan(plan);
+  const pathlabPlan = getPathlabPlanBySlug(searchParams.get("pathlab"));
+  const mensajePlan = pathlabPlan
+    ? mensajeInteresPathlab(pathlabPlan)
+    : mensajeInteresPlan(plan);
 
   const [state, action, isPending] = useActionState(
     enviarFormularioContacto,
@@ -59,11 +69,28 @@ function ContactoForm() {
       <div className={styles.formContainer}>
         <h1 className={styles.title}>Contacto</h1>
         <p className={styles.subtitle}>
-          {plan
-            ? `Solicite el ${plan.nombre} o cuéntenos cómo podemos ayudarle.`
-            : "Contáctanos para cualquier consulta o solicitud de servicio"}
+          {pathlabPlan
+            ? `Solicite PathLab Pro (${pathlabPlan.nombre}) o cuéntenos cómo podemos ayudarle.`
+            : plan
+              ? `Solicite el ${plan.nombre} o cuéntenos cómo podemos ayudarle.`
+              : "Contáctanos para cualquier consulta o solicitud de servicio"}
         </p>
-        {plan ? (
+        {pathlabPlan ? (
+          <p className={styles.planBanner} role="status">
+            PathLab Pro: <strong>{pathlabPlan.nombre}</strong>
+            {" · "}
+            {formatUsuariosPathlab(pathlabPlan.usuarios)} usuarios
+            {" · "}
+            {formatSucursalesPathlab(pathlabPlan.sucursales)} sucursales
+            {pathlabPlan.suscripcionMes != null
+              ? ` · ${
+                  pathlabPlan.suscripcionMes === 0
+                    ? "Gratis"
+                    : `${formatPathlabRD(pathlabPlan.suscripcionMes)}/mes`
+                }`
+              : " · suscripción a cotizar"}
+          </p>
+        ) : plan ? (
           <p className={styles.planBanner} role="status">
             Plan seleccionado: <strong>{plan.nombre}</strong>
             {" · "}

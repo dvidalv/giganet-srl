@@ -86,6 +86,15 @@ export async function PATCH(request, { params }) {
       id,
       forceAmbiente === "production" ? { forceProduction: true } : {},
     );
+    const nuevaSerie = theFactorySync.enrichedSerie?.serie;
+    if (nuevaSerie && nuevaSerie !== updated.tf_serie) {
+      loaded.rango.tf_serie = nuevaSerie;
+      loaded.rango.tf_codigo_sucursal =
+        theFactorySync.enrichedSerie.codigoSucursal || "";
+      await loaded.rango.save();
+      updated.tf_serie = loaded.rango.tf_serie;
+      updated.tf_codigo_sucursal = loaded.rango.tf_codigo_sucursal;
+    }
 
     return NextResponse.json({ data: updated, theFactorySync });
   } catch (err) {

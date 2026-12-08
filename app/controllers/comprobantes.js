@@ -36,6 +36,7 @@ import axios from "axios";
 import QRCode from "qrcode";
 import { correoParaTheFactory } from "@/lib/ecf/correoConsumo";
 import { aplicarSaldoAnteriorEnTotales } from "@/lib/ecf/saldoAnterior";
+import { baseSerieForTipo, nextSerieForTipo } from "@/lib/theFactorySeries";
 import {
   aplicarRetencionIsrEnDocumento45,
   aplicarRetencionItbisEnDocumento,
@@ -3999,18 +4000,6 @@ export async function listarSeriesTheFactoryLogic(body, options = {}) {
   }
 }
 
-/** Serie por defecto alineada con ejemplos TFHKA (demo) @see https://felwiki.thefactoryhka.com.do/doku.php?id=restapicrearseries */
-const DEFAULT_TF_SERIE_BY_TIPO = {
-  "31": "FE0001",
-  "32": "FC0001",
-  "33": "ND0001",
-  "34": "NC0001",
-  "41": "CE0001",
-  "43": "GM0001",
-  "44": "RE0001",
-  "45": "GE0001",
-};
-
 function theFactorySerieCodigoOk(data) {
   const d = data ?? {};
   return (
@@ -4027,10 +4016,7 @@ function theFactorySerieCodigoOk(data) {
 function comprobanteDocToSeriePayload(doc) {
   const tipo = String(doc.tipo_comprobante ?? "").trim();
   const serieStored = doc.tf_serie != null ? String(doc.tf_serie).trim() : "";
-  const serie =
-    serieStored ||
-    DEFAULT_TF_SERIE_BY_TIPO[tipo] ||
-    `AUT${tipo}001`;
+  const serie = serieStored || baseSerieForTipo(tipo);
   const codigoSucursal =
     doc.tf_codigo_sucursal != null && String(doc.tf_codigo_sucursal).trim()
       ? String(doc.tf_codigo_sucursal).trim()
@@ -4098,25 +4084,6 @@ function pickSerieFromFactoryList(factoryRows, doc) {
   return null;
 }
 
-/** Primera serie en TF para el tipo (p. ej. FC0001 ya existe pero el rango nuevo no solapa al listado). */
-function findFactorySerieRowByTipo(factoryRows, tipoComprobante) {
-  if (!Array.isArray(factoryRows) || factoryRows.length === 0) return null;
-  const tipo = String(tipoComprobante ?? "").trim();
-  for (const row of factoryRows) {
-    const td = String(row.tipoDocumento ?? row.tipo_documento ?? "").trim();
-    if (td !== tipo) continue;
-    const serie = String(row.serie ?? "").trim();
-    if (!serie) continue;
-    return {
-      serie,
-      codigoSucursal: String(
-        row.codigoSucursal ?? row.codigo_sucursal ?? "0001"
-      ).trim(),
-    };
-  }
-  return null;
-}
-
 function getFactorySerieRowByName(factoryRows, serieName) {
   if (!Array.isArray(factoryRows) || !serieName) return null;
   const want = String(serieName).trim();
@@ -4178,14 +4145,12 @@ async function syncTheFactoryActualizarSeriesWithRetry(
  */
 async function syncTheFactoryLinkOrUpdateExistingSerie(doc, userId, rnc, syncOptions = {}) {
   const rows = await fetchFactorySeriesRows(userId, rnc, syncOptions);
-  const matched =
-    pickSerieFromFactoryList(rows, doc) ||
-    findFactorySerieRowByTipo(rows, doc.tipo_comprobante);
+  const matched = pickSerieFromFactoryList(rows, doc);
   if (!matched?.serie) {
     return {
       ok: false,
       message:
-        "The Factory indica que la serie ya existe, pero no aparece en el listado de series del RNC.",
+        "The Factory indica que la serie ya existe con otro rango. No se reemplazó para no perder los NCF pendientes de ese rango; asigne otra serie a esta secuencia.",
     };
   }
 
@@ -4204,17 +4169,14 @@ async function syncTheFactoryLinkOrUpdateExistingSerie(doc, userId, rnc, syncOpt
     doc,
     userId,
     2,
-    syncOptions,
+    { ...syncOptions, noCreate: true },
   );
   if (!updateRes.ok) {
     return updateRes;
   }
 
   const rowsAfter = await fetchFactorySeriesRows(userId, rnc, syncOptions);
-  const matchedAfter =
-    pickSerieFromFactoryList(rowsAfter, doc) ||
-    findFactorySerieRowByTipo(rowsAfter, doc.tipo_comprobante) ||
-    matched;
+  const matchedAfter = pickSerieFromFactoryList(rowsAfter, doc) || matched;
 
   return {
     ok: true,
@@ -4234,7 +4196,7 @@ async function fetchFactorySeriesRows(userId, rnc, syncOptions = {}) {
     },
   );
   if (listRes.status !== httpStatus.OK || listRes.data?.status !== "success") {
-    return [];
+    return null;
   }
   return Array.isArray(listRes.data.series) ? listRes.data.series : [];
 }
@@ -4267,7 +4229,15 @@ export async function syncTheFactoryCrearSeriesFromComprobante(
       theFactoryUrls: urls,
     });
 
-    const payload = comprobanteDocToSeriePayload(doc);
+    let payload = comprobanteDocToSeriePayload(doc);
+    const rows = await fetchFactorySeriesRows(userId, rnc, syncOptions);
+    if (pickSerieFromFactoryList(rows, doc)) {
+      return syncTheFactoryLinkOrUpdateExistingSerie(doc, userId, rnc, syncOptions);
+    }
+    const serieAsignada = String(doc.tf_serie ?? "").trim();
+    if (!serieAsignada || getFactorySerieRowByName(rows, serieAsignada)) {
+      payload = { ...payload, serie: nextSerieForTipo(rows, doc.tipo_comprobante) };
+    }
 
     const response = await axios.post(
       urls.crearSeriesUrl,
@@ -4374,11 +4344,39 @@ export async function syncTheFactoryActualizarSeriesFromComprobante(
 
     const rows = await fetchFactorySeriesRows(userId, rnc, syncOptions);
     let payload = comprobanteDocToSeriePayload(doc);
-    const matched =
-      pickSerieFromFactoryList(rows, doc) ||
-      findFactorySerieRowByTipo(rows, doc.tipo_comprobante);
-    if (matched?.serie && !String(doc.tf_serie ?? "").trim()) {
+    const hasTfSerie = Boolean(String(doc.tf_serie ?? "").trim());
+    const matched = hasTfSerie ? null : pickSerieFromFactoryList(rows, doc);
+    if (matched?.serie) {
       payload = { ...payload, serie: matched.serie, codigoSucursal: matched.codigoSucursal || payload.codigoSucursal };
+    }
+
+    if (rows === null && !hasTfSerie) {
+      return {
+        ok: false,
+        message:
+          "No se pudo consultar las series en The Factory; no se actualizó para no reemplazar el rango de otra serie. Intente de nuevo.",
+      };
+    }
+    if (syncOptions.noCreate || rows === null) {
+      // Viene de CrearSerie ("ya existe") o el listado de TF falló: no decidir crear a ciegas.
+    } else if (!hasTfSerie && !matched) {
+      if (doc.estado === "inactivo") {
+        return {
+          ok: true,
+          skipped: true,
+          message: "Secuencia inactiva sin serie en The Factory; no se sincronizó.",
+        };
+      }
+      return syncTheFactoryCrearSeriesFromComprobante(doc, userId, syncOptions);
+    } else if (!getFactorySerieRowByName(rows, payload.serie)) {
+      if (doc.estado === "inactivo") {
+        return {
+          ok: true,
+          skipped: true,
+          message: `La serie ${payload.serie} aún no existe en The Factory y la secuencia está inactiva; se creará al activarla.`,
+        };
+      }
+      return syncTheFactoryCrearSeriesFromComprobante(doc, userId, syncOptions);
     }
 
     const response = await axios.post(

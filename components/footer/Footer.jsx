@@ -10,6 +10,12 @@ import {
 import Image from 'next/image';
 import './Footer.css';
 import logo from "@/public/logo.png";
+import {
+	CORREO_CONTACTO,
+	WHATSAPP_CONTACTOS,
+	WHATSAPP_PRINCIPAL,
+	hrefWhatsapp,
+} from '@/lib/siteContact';
 
 function Footer() {
 
@@ -35,7 +41,7 @@ function Footer() {
 					<div className="footer_socials">
 						<a href="https://www.facebook.com/Giganet.do/" target="_blank" rel="noopener noreferrer" aria-label="Facebook"><IoLogoFacebook /></a>
 						<a href="https://www.instagram.com/giganet.do/" target="_blank" rel="noopener noreferrer" aria-label="Instagram"><IoLogoInstagram /></a>
-						<a href="https://wa.me/6825602093" target="_blank" rel="noopener noreferrer" aria-label="Whatsapp"><IoLogoWhatsapp /></a>
+						<a href={hrefWhatsapp(WHATSAPP_PRINCIPAL.digits)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${WHATSAPP_PRINCIPAL.display}`}><IoLogoWhatsapp /></a>
 					</div>
 				</div>
 
@@ -78,7 +84,17 @@ function Footer() {
 						<div>
 							<p className="contact_label">Teléfonos</p>
 						<div className="phone_links">
-							<a href="https://wa.me/16825602093" target="_blank" rel="noopener noreferrer" className="contact_text">682-560-2093 <IoLogoWhatsapp /></a>
+							{WHATSAPP_CONTACTOS.map((contacto) => (
+								<a
+									key={contacto.digits}
+									href={hrefWhatsapp(contacto.digits)}
+									target="_blank"
+									rel="noopener noreferrer"
+									className="contact_text"
+								>
+									{contacto.display} <IoLogoWhatsapp />
+								</a>
+							))}
 						</div>
 						</div>
 					</div>
@@ -87,7 +103,7 @@ function Footer() {
 						<IoMailOutline className="contact_icon" />
 						<div>
 							<p className="contact_label">Email</p>
-							<a href="mailto:dvidalv@giganet-srl.com" className="contact_text">dvidalv@giganet-srl.com</a>
+							<a href={`mailto:${CORREO_CONTACTO}`} className="contact_text">{CORREO_CONTACTO}</a>
 						</div>
 					</div>
 				</div>

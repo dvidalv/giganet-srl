@@ -9,13 +9,19 @@ import {
   TIPO_PERSONA_FISICA,
   TIPO_PERSONA_JURIDICA,
 } from "@/lib/dgiiIntake/tipoPersona";
+import {
+  CORREO_CONTACTO,
+  WHATSAPP_CONTACTOS,
+  WHATSAPP_PRINCIPAL,
+  hrefWhatsapp,
+} from "@/lib/siteContact";
 
 const DOC_ACCEPT =
   "image/jpeg,image/png,image/webp,application/pdf,.pdf";
 const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
 const RING_LEN = 97.4;
-const HELP_WHATSAPP = "https://wa.me/16825602093";
-const HELP_EMAIL = "mailto:dvidalv@giganet-srl.com";
+const HELP_WHATSAPP = hrefWhatsapp(WHATSAPP_PRINCIPAL.digits);
+const HELP_EMAIL = `mailto:${CORREO_CONTACTO}`;
 
 const CEDULA_SLOTS = [
   {
@@ -900,18 +906,21 @@ export default function DgiiIntakeForm({ token }) {
               </div>
             </div>
             <div className={styles.helpContacts}>
-              <a
-                href={HELP_WHATSAPP}
-                target="_blank"
-                rel="noreferrer"
-                className={styles.helpContact}
-              >
-                <i className="fa-brands fa-whatsapp" aria-hidden="true" />
-                682-560-2093
-              </a>
+              {WHATSAPP_CONTACTOS.map((contacto) => (
+                <a
+                  key={contacto.digits}
+                  href={hrefWhatsapp(contacto.digits)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={styles.helpContact}
+                >
+                  <i className="fa-brands fa-whatsapp" aria-hidden="true" />
+                  {contacto.display}
+                </a>
+              ))}
               <a href={HELP_EMAIL} className={styles.helpContact}>
                 <i className="fa-regular fa-envelope" aria-hidden="true" />
-                dvidalv@giganet-srl.com
+                {CORREO_CONTACTO}
               </a>
             </div>
             <div className={styles.securityNote}>

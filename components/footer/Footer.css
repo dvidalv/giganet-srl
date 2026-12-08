@@ -173,6 +173,12 @@
 	gap: 5px;
 }
 
+.phone_links .contact_text {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+}
+
 /* Footer Bottom — altura y tipografía fijas (alineado con vista dashboard) */
 .footer_bottom {
 	background-color: #050505;

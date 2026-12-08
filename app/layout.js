@@ -5,6 +5,7 @@ import styles from "./layout.module.css";
 import Header from "@/components/header";
 import Footer from "@/components/footer/Footer";
 import JsonLd from "@/components/JsonLd";
+import { WHATSAPP_CONTACTOS } from "@/lib/siteContact";
 
 const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 
@@ -103,11 +104,12 @@ export default function RootLayout({ children }) {
       "https://www.facebook.com/Giganet.do/",
       "https://www.instagram.com/giganet.do/",
     ],
-    contactPoint: {
+    contactPoint: WHATSAPP_CONTACTOS.map((contacto) => ({
       "@type": "ContactPoint",
+      telephone: `+1-${contacto.display}`,
       contactType: "Customer Service",
       availableLanguage: ["Spanish", "English"],
-    },
+    })),
   };
 
   return (

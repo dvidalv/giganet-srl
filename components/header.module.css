@@ -313,61 +313,92 @@
 
 @media (max-width: 900px) {
   .header {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    row-gap: 0.45rem;
-    padding: 0.65rem 1rem 0.7rem;
-    height: auto;
-    min-height: 0;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0 1rem;
+    height: var(--headerHeightMobile);
+    min-height: var(--headerHeightMobile);
+    background: rgba(5, 5, 5, 0.96);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .logoContainer {
+    min-width: 0;
   }
 
   .logo {
-    max-width: 92px;
-  }
-
-  .menuToggle,
-  .menuBackdrop {
-    display: none;
+    max-width: 96px;
   }
 
   .nav {
-    flex: 1 1 100%;
-    justify-content: flex-start;
+    flex: 0 0 auto;
+    width: auto;
+    justify-content: flex-end;
   }
 
-  .navList,
-  .navListOpen {
-    position: static;
-    width: 100%;
-    height: auto;
+  .menuToggle {
+    display: flex;
+    z-index: 1003;
+  }
+
+  .menuBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1001;
     margin: 0;
     padding: 0;
-    gap: 0.35rem 0.85rem;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
+    border: 0;
+    background: rgba(0, 0, 0, 0.55);
+    cursor: pointer;
+  }
+
+  .navList {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 1002;
+    width: min(18.5rem, 86vw);
+    height: 100dvh;
+    margin: 0;
+    padding: 5rem 1.15rem 1.5rem;
+    gap: 0.15rem;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
     justify-content: flex-start;
-    overflow: visible;
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    transform: none;
+    overflow-y: auto;
+    background: #0c0c0c;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: -16px 0 40px rgba(0, 0, 0, 0.45);
+    transform: translateX(105%);
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .navListOpen {
+    transform: translateX(0);
     visibility: visible;
+    pointer-events: auto;
   }
 
   .navItem {
-    width: auto;
-    border-bottom: none;
+    width: 100%;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
 
   .navLink {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    width: auto;
-    padding: 0.1rem 0;
-    font-size: 0.75rem;
+    width: 100%;
+    padding: 0.9rem 0.15rem;
+    font-size: 1rem;
+    line-height: 1.3;
     color: #e5e7eb;
-    white-space: nowrap;
+    white-space: normal;
   }
 
   .navLink.active {
@@ -378,14 +409,12 @@
     display: none;
   }
 
+  .consultaNavItem {
+    display: none;
+  }
+
   .ctaNav {
-    display: inline-flex;
-    width: auto;
-    margin: 0;
-    padding: 0.32rem 0.65rem;
-    font-size: 0.65rem;
-    letter-spacing: 0.03em;
-    box-shadow: none;
+    display: none;
   }
 
   .userNavItem {

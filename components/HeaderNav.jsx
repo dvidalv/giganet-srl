@@ -27,8 +27,6 @@ export default function HeaderNav({ user }) {
     { label: "Servicios", href: "/#servicios" },
     { label: "Especialidades", href: "/#especialidades" },
     { label: "Planes", href: "/planes" },
-    { label: "Punto de venta", href: process.env.NEXT_PUBLIC_POS_URL || "http://localhost:3000/" },
-    { label: "Aplicaciones", href: "/#aplicaciones" },
     { label: "Clientes", href: "/#clientes" },
   ];
 
@@ -177,7 +175,7 @@ export default function HeaderNav({ user }) {
                 Login
               </Link>
             </li>
-            <li className={styles.navItem}>
+            <li className={`${styles.navItem} ${styles.consultaNavItem}`}>
               <Link
                 href="/contacto"
                 className={`${styles.navLink} ${styles.ctaNav} ${

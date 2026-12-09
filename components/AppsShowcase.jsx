@@ -15,6 +15,18 @@ const apps = [
     imageBig: "/images-de-apps/apps-big/giganet-pos.png",
   },
   {
+    name: "Giganet Punto de Venta",
+    category: "Multinegocio",
+    description:
+      "Punto de venta multicanal para distintos tipos de negocio: colmado, tienda, restaurante y más. Caja, pedidos e inventario, en una versión más simple que la gestión empresarial.",
+    image: "/images-de-apps/giganet-punto-de-venta.png",
+    imageBig: "/images-de-apps/apps-big/giganet-punto-de-venta.png",
+    imageFit: "contain",
+    detailsHref: "https://puntodeventa.giganet-srl.com/",
+    detailsLabel: "Ver detalles",
+    detailsExternal: true,
+  },
+  {
     name: "PathLab Pro",
     category: "Patologia",
     description:
@@ -92,14 +104,18 @@ export default function AppsShowcase() {
     <>
       <div className={styles.grid}>
         {apps.map((app) => {
-          const media = (
+          const media = app.placeholder ? (
+            <div className={styles.imagePlaceholder}>
+              <span className={styles.placeholderNote}>Imagen de presentación pendiente</span>
+            </div>
+          ) : (
             <div className={styles.imageWrapper}>
               <Image
                 src={app.image}
                 alt={`Captura de pantalla de ${app.name}`}
                 fill
                 sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                className={styles.image}
+                className={`${styles.image} ${app.imageFit === "contain" ? styles.imageContain : ""}`}
               />
               <span className={styles.zoomHint} aria-hidden="true">
                 {app.detailsLabel || "Ver detalle"}
@@ -109,11 +125,16 @@ export default function AppsShowcase() {
 
           return (
             <article key={app.name} className={styles.card}>
-              {app.detailsHref ? (
+              {app.placeholder ? (
+                media
+              ) : app.detailsHref ? (
                 <Link
                   href={app.detailsHref}
                   className={styles.imageButton}
                   aria-label={`${app.detailsLabel || "Ver detalles"} de ${app.name}`}
+                  {...(app.detailsExternal
+                    ? { target: "_blank", rel: "noopener noreferrer" }
+                    : {})}
                 >
                   {media}
                 </Link>

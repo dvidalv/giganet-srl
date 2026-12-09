@@ -44,10 +44,37 @@
   background: #111;
 }
 
+.imagePlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 10;
+  padding: 1.25rem;
+  background:
+    radial-gradient(circle at 30% 20%, rgba(255, 77, 0, 0.16), transparent 55%),
+    #111;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.placeholderNote {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+  color: #9ca3af;
+}
+
 .image {
   object-fit: cover;
   object-position: top center;
   transition: transform 0.5s ease;
+}
+
+.imageContain {
+  object-fit: contain;
+  object-position: center;
+  background: #0a0a0a;
 }
 
 .card:hover .image,

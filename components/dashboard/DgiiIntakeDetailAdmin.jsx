@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FiExternalLink } from "react-icons/fi";
+import { FiCopy, FiExternalLink } from "react-icons/fi";
 import DgiiIntakeReadView, {
   formatDate,
 } from "@/components/dgii-intake/DgiiIntakeReadView";
@@ -51,6 +51,14 @@ export default function DgiiIntakeDetailAdmin({ intakeId }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  const [agentCopied, setAgentCopied] = useState(null);
+
+  async function copyAgentLink() {
+    const ok = await copyText(intake?.agentUrl);
+    setAgentCopied(ok ? "ok" : "error");
+    setTimeout(() => setAgentCopied(null), 2000);
+  }
 
   async function copyText(text) {
     if (!text) return;
@@ -394,6 +402,19 @@ export default function DgiiIntakeDetailAdmin({ intakeId }) {
             }}
           >
             {intake.agentActive ? "Regenerar / reenviar" : "Enviar"}
+          </button>
+          <button
+            type="button"
+            className={`${styles.btn} ${styles.btnWithIcon}`}
+            disabled={!intake.agentActive || !intake.agentUrl}
+            onClick={copyAgentLink}
+          >
+            <FiCopy aria-hidden="true" />
+            {agentCopied === "ok"
+              ? "¡Copiado!"
+              : agentCopied === "error"
+                ? "No se pudo copiar"
+                : "Copiar enlace"}
           </button>
           <button
             type="button"

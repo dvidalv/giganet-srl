@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FiCopy, FiExternalLink } from "react-icons/fi";
+import { BsQrCode } from "react-icons/bs";
+import QRCode from "qrcode";
 import DgiiIntakeReadView, {
   formatDate,
 } from "@/components/dgii-intake/DgiiIntakeReadView";
@@ -53,6 +55,22 @@ export default function DgiiIntakeDetailAdmin({ intakeId }) {
   }, [load]);
 
   const [agentCopied, setAgentCopied] = useState(null);
+  /** { title, url, dataUrl } while the QR modal is open */
+  const [qr, setQr] = useState(null);
+
+  async function openQr(title, url) {
+    if (!url) return;
+    try {
+      const dataUrl = await QRCode.toDataURL(url, {
+        width: 320,
+        margin: 2,
+        errorCorrectionLevel: "M",
+      });
+      setQr({ title, url, dataUrl });
+    } catch {
+      setToast({ type: "err", text: "No se pudo generar el código QR" });
+    }
+  }
 
   async function copyAgentLink() {
     const ok = await copyText(intake?.agentUrl);
@@ -333,6 +351,15 @@ export default function DgiiIntakeDetailAdmin({ intakeId }) {
           >
             Reenviar
           </button>
+          <button
+            type="button"
+            className={`${styles.btn} ${styles.btnWithIcon}`}
+            disabled={!intake.url || intake.status === "expired"}
+            onClick={() => openQr("Enlace del cliente", intake.url)}
+          >
+            <BsQrCode aria-hidden="true" />
+            QR
+          </button>
           {intake.url && intake.status !== "expired" ? (
             <a
               href={intake.url}
@@ -418,6 +445,15 @@ export default function DgiiIntakeDetailAdmin({ intakeId }) {
           </button>
           <button
             type="button"
+            className={`${styles.btn} ${styles.btnWithIcon}`}
+            disabled={!intake.agentActive || !intake.agentUrl}
+            onClick={() => openQr("Enlace The Factory (agente)", intake.agentUrl)}
+          >
+            <BsQrCode aria-hidden="true" />
+            QR
+          </button>
+          <button
+            type="button"
             className={`${styles.btn} ${styles.btnDanger}`}
             disabled={busy || !intake.agentActive}
             onClick={() => setRevokeAgentOpen(true)}
@@ -465,6 +501,62 @@ export default function DgiiIntakeDetailAdmin({ intakeId }) {
         eyebrow="Admisión DGII e-CF"
         footer={enlaceFooter}
       />
+
+      {qr ? (
+        <div
+          className={styles.overlay}
+          onClick={() => setQr(null)}
+          role="presentation"
+        >
+          <div
+            className={styles.modal}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dgii-qr-title"
+          >
+            <div className={styles.modalHeader}>
+              <h2 id="dgii-qr-title">{qr.title}</h2>
+              <button
+                type="button"
+                className={styles.modalClose}
+                onClick={() => setQr(null)}
+                aria-label="Cerrar"
+              >
+                ×
+              </button>
+            </div>
+            <p className={styles.modalBodyText}>
+              Escanee el código con la cámara del iPhone para abrir o compartir
+              el enlace.
+            </p>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={qr.dataUrl}
+              alt={`Código QR: ${qr.title}`}
+              width={320}
+              height={320}
+              style={{
+                display: "block",
+                margin: "0.75rem auto",
+                maxWidth: "100%",
+                height: "auto",
+                background: "#fff",
+                borderRadius: "8px",
+              }}
+            />
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className={styles.btn}
+                onClick={() => setQr(null)}
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {sendOpen ? (
         <div

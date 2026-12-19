@@ -17,6 +17,8 @@ function LoginForm() {
     redirect: null,
   });
 
+  // Controlled so React 19 does not clear it when the form action returns an error.
+  const [login, setLogin] = useState("");
   const [resendEmail, setResendEmail] = useState("");
   const [resendMessage, setResendMessage] = useState(null);
   const [isResending, setIsResending] = useState(false);
@@ -104,6 +106,8 @@ function LoginForm() {
           <input
             type="text"
             name="login"
+            value={login}
+            onChange={(e) => setLogin(e.target.value)}
             placeholder="Email o nombre de usuario"
             className={styles.input}
             autoComplete="username"

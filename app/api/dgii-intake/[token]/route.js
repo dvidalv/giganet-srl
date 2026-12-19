@@ -11,8 +11,11 @@ import {
 } from "@/lib/dgiiIntake/createForUser";
 import { normalizeTipoPersona } from "@/lib/dgiiIntake/tipoPersona";
 import { syncIntakeToUserEmpresa } from "@/lib/dgiiIntake/syncToUserEmpresa";
+import { lockedIntakeResponse } from "@/lib/dgiiIntake/uploadRules";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** At most one "progress" email to the admin per intake in this window. */
+const NOTIFY_MIN_INTERVAL_MS = 15 * 60 * 1000;
 
 async function syncEmpresaSafe(intake) {
   try {
@@ -79,6 +82,8 @@ export async function PATCH(request, { params }) {
   if (loaded.error) return loaded.error;
 
   const intake = loaded.intake;
+  const locked = lockedIntakeResponse(intake);
+  if (locked) return locked;
 
   let body;
   try {
@@ -237,7 +242,10 @@ export async function PATCH(request, { params }) {
   await intake.save();
   await syncEmpresaSafe(intake);
 
-  if (body.notifyAdmin === true) {
+  const notifiedRecently =
+    intake.lastNotifiedAt &&
+    Date.now() - new Date(intake.lastNotifiedAt).getTime() < NOTIFY_MIN_INTERVAL_MS;
+  if (body.notifyAdmin === true && !notifiedRecently) {
     try {
       await notifyAdminDgiiIntake({
         intake,

@@ -1,5 +1,5 @@
 import { Geist, Geist_Mono } from "next/font/google";
-import { GoogleAnalytics } from "@next/third-parties/google";
+import AnalyticsGate from "@/components/AnalyticsGate";
 import "./globals.css";
 import styles from "./layout.module.css";
 import Header from "@/components/header";
@@ -122,7 +122,7 @@ export default function RootLayout({ children }) {
         <div className={styles.bodyShell}>{children}</div>
         <Footer />
       </body>
-      {gaId ? <GoogleAnalytics gaId={gaId} /> : null}
+      <AnalyticsGate gaId={gaId} />
     </html>
   );
 }

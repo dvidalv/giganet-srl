@@ -6,12 +6,15 @@ import {
 } from "@/utils/cloudinary";
 import { serializeIntakeForClient } from "@/lib/dgiiIntake/serialize";
 import { syncIntakeToUserEmpresa } from "@/lib/dgiiIntake/syncToUserEmpresa";
+import { signedDownloadForFileMeta } from "@/lib/dgiiIntake/signedDownload";
+import { contentMatchesSlot, fetchHeadBytes } from "@/lib/dgiiIntake/sniff";
 import {
   ALLOWED_SLOTS,
   isIntakeFilePublicId,
   isTooLargeForSlot,
   loadOpenIntakeForUpload,
   sizeErrorForSlot,
+  typeErrorForSlot,
   validateSlotForUpload,
 } from "@/lib/dgiiIntake/uploadRules";
 
@@ -83,6 +86,34 @@ export async function POST(request, { params }) {
       { error: sizeErrorForSlot(slot) },
       { status: 400 }
     );
+  }
+
+  // Raw uploads (PDF / P-12) carry no format check at Cloudinary: verify bytes.
+  if (resourceType === "raw") {
+    let head;
+    try {
+      const { url } = await signedDownloadForFileMeta(
+        {
+          publicId,
+          mimeType: slot === "certificadoP12" ? "application/x-pkcs12" : "application/pdf",
+        },
+        slot
+      );
+      head = await fetchHeadBytes(url);
+    } catch (err) {
+      console.error("DGII intake sniff failed:", err?.message || err);
+      return NextResponse.json(
+        { error: "No se pudo verificar el archivo. Intente de nuevo." },
+        { status: 502 }
+      );
+    }
+    if (!contentMatchesSlot(slot, resourceType, head)) {
+      await discardAsset(publicId, resourceType);
+      return NextResponse.json(
+        { error: typeErrorForSlot(slot) },
+        { status: 400 }
+      );
+    }
   }
 
   const meta = {

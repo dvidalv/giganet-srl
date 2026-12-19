@@ -8,6 +8,7 @@ export default function robots() {
           "/dashboard/",
           "/api/",
           "/encuesta/",
+          "/dgii-intake/",
           "/reset-password",
           "/forgot-password",
         ],

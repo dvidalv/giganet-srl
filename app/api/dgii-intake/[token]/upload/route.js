@@ -5,6 +5,7 @@ import {
 } from "@/utils/cloudinary";
 import { serializeIntakeForClient } from "@/lib/dgiiIntake/serialize";
 import { syncIntakeToUserEmpresa } from "@/lib/dgiiIntake/syncToUserEmpresa";
+import { contentMatchesSlot } from "@/lib/dgiiIntake/sniff";
 import {
   ALLOWED_SLOTS,
   acceptForSlot,
@@ -63,6 +64,19 @@ export async function POST(request, { params }) {
   if (tooLarge(buffer.length)) {
     return NextResponse.json(
       { error: sizeErrorForSlot(slot) },
+      { status: 400 }
+    );
+  }
+
+  if (
+    !contentMatchesSlot(
+      slot,
+      resourceTypeForUpload(slot, mime, originalName),
+      new Uint8Array(buffer.subarray(0, 1024))
+    )
+  ) {
+    return NextResponse.json(
+      { error: typeErrorForSlot(slot) },
       { status: 400 }
     );
   }

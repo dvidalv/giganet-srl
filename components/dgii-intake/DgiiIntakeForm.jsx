@@ -477,6 +477,22 @@ export default function DgiiIntakeForm({ token }) {
     return `${styles.stepIcon} ${styles.stepIconTodo}`;
   }
 
+  async function openPreview(slotKey, kind, title, name) {
+    try {
+      const res = await fetch(
+        `/api/dgii-intake/${token}/download?slot=${encodeURIComponent(slotKey)}`
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.url) {
+        setError(data.error || "No se pudo abrir el archivo");
+        return;
+      }
+      setPreview({ kind, url: data.url, title, name });
+    } catch {
+      setError("Error de conexión");
+    }
+  }
+
   function renderUploadSlot(slot, opts = {}) {
     const {
       compact = false,
@@ -550,12 +566,12 @@ export default function DgiiIntakeForm({ token }) {
                   type="button"
                   className={styles.previewLink}
                   onClick={() =>
-                    setPreview({
-                      kind: previewKind,
-                      url: file.url,
-                      title: slot.label,
-                      name: file.originalName || slot.label,
-                    })
+                    openPreview(
+                      key,
+                      previewKind,
+                      slot.label,
+                      file.originalName || slot.label
+                    )
                   }
                 >
                   <i className="fa-regular fa-eye" aria-hidden="true" /> Ver
@@ -681,12 +697,12 @@ export default function DgiiIntakeForm({ token }) {
               type="button"
               className={styles.previewLink}
               onClick={() =>
-                setPreview({
-                  kind: previewKind,
-                  url: file.url,
-                  title: slot.label,
-                  name: file.originalName || slot.label,
-                })
+                openPreview(
+                  slot.key,
+                  previewKind,
+                  slot.label,
+                  file.originalName || slot.label
+                )
               }
             >
               <i className="fa-regular fa-eye" aria-hidden="true" /> Ver
@@ -962,8 +978,8 @@ export default function DgiiIntakeForm({ token }) {
 
           {isMarkedComplete ? (
             <div className={styles.completeBanner} role="status">
-              Este formulario ya fue marcado como completado. Aún puede
-              actualizar datos si lo necesita; Giganet ya fue notificado.
+              Este formulario ya fue enviado y Giganet fue notificado. Ya no
+              admite cambios; si necesita corregir algo, contacte a Giganet.
             </div>
           ) : null}
 
@@ -1747,7 +1763,7 @@ export default function DgiiIntakeForm({ token }) {
             <button
               type="button"
               className={`${styles.btn} ${styles.btnGhost}`}
-              disabled={saving || uploading}
+              disabled={saving || uploading || isMarkedComplete}
               onClick={() => save()}
             >
               <i className="fa-regular fa-floppy-disk" aria-hidden="true" />

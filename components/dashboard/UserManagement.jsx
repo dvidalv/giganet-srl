@@ -168,6 +168,7 @@ function UserModal({ user, onClose, onSave, mode = "view" }) {
   const [resetMessage, setResetMessage] = useState("");
   const [dgiiIntakeInfo, setDgiiIntakeInfo] = useState(null);
   const [dgiiBusy, setDgiiBusy] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(null);
 
   useEffect(() => {
     setDgiiIntakeInfo(null);
@@ -463,6 +464,27 @@ function UserModal({ user, onClose, onSave, mode = "view" }) {
                           ? "Regenerar enlace"
                           : "Generar enlace DGII"}
                     </button>
+                    {dgiiIntakeInfo?.url ? (
+                      <button
+                        type="button"
+                        className={styles.btnResend}
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(dgiiIntakeInfo.url);
+                            setLinkCopied("ok");
+                          } catch {
+                            setLinkCopied("error");
+                          }
+                          setTimeout(() => setLinkCopied(null), 2000);
+                        }}
+                      >
+                        {linkCopied === "ok"
+                          ? "¡Copiado!"
+                          : linkCopied === "error"
+                            ? "No se pudo copiar"
+                            : "Copiar enlace"}
+                      </button>
+                    ) : null}
                     {user?.whatsappPhone && dgiiIntakeInfo?.url ? (
                       <a
                         className={styles.btnResend}

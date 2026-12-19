@@ -178,6 +178,15 @@
   transition: background 0.15s;
 }
 
+.tableRowClickable {
+  cursor: pointer;
+}
+
+.tableRowClickable:focus-visible {
+  outline: 2px solid var(--dash-primary);
+  outline-offset: -2px;
+}
+
 .emptyCell {
   text-align: center;
   color: var(--dash-text-muted);

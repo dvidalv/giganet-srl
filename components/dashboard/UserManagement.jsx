@@ -911,7 +911,20 @@ export default function UserManagement() {
                 </tr>
               ) : (
                 users.map((u) => (
-                  <tr key={u.id || u._id} className={styles.tableRow}>
+                  <tr
+                    key={u.id || u._id}
+                    className={`${styles.tableRow} ${styles.tableRowClickable}`}
+                    tabIndex={0}
+                    aria-label={`Ver detalles de ${u.name}`}
+                    onClick={() => setModal({ type: "view", user: u })}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setModal({ type: "view", user: u });
+                      }
+                    }}
+                  >
                     <td data-label="Usuario">
                       <div className={styles.userCell}>
                         <UserAvatar user={u} />
@@ -937,7 +950,11 @@ export default function UserManagement() {
                         </Tag>
                       )}
                     </td>
-                    <td data-label="Acciones" className={styles.actionsCell}>
+                    <td
+                      data-label="Acciones"
+                      className={styles.actionsCell}
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <RowActionsMenu
                         onView={() => setModal({ type: "view", user: u })}
                         onEdit={() => setModal({ type: "edit", user: u })}

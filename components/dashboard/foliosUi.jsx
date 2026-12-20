@@ -33,6 +33,7 @@ export const ETIQUETAS_ACCION = {
   IGUALA_CONFIGURADA: "Iguala modificada",
   IGUALA_PAGO_REGISTRADO: "Pago de iguala registrado",
   IGUALA_PAGO_ANULADO: "Pago de iguala anulado",
+  IGUALA_BLOQUEADA: "Bloqueada por impago (aviso enviado)",
 };
 
 /** Indicador de envío del email de una alerta MINIMO; nada para los demás tipos. */

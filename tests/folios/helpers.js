@@ -7,6 +7,7 @@ import FolioConsumo from "@/app/models/folioConsumo";
 import FolioAlerta from "@/app/models/folioAlerta";
 import FolioAuditoria from "@/app/models/folioAuditoria";
 import FolioIgualaPago from "@/app/models/folioIgualaPago";
+import FolioIgualaAviso from "@/app/models/folioIgualaAviso";
 
 let mongod = null;
 
@@ -17,7 +18,7 @@ export async function iniciarMongo() {
   process.env.MONGODB_URI = mongod.getUri("giganet_test");
   await mongoose.connect(process.env.MONGODB_URI);
   await Promise.all(
-    [User, FolioContrato, FolioAsignacion, FolioConsumo, FolioAlerta, FolioAuditoria, FolioIgualaPago].map((m) =>
+    [User, FolioContrato, FolioAsignacion, FolioConsumo, FolioAlerta, FolioAuditoria, FolioIgualaPago, FolioIgualaAviso].map((m) =>
       m.syncIndexes(),
     ),
   );

@@ -7,6 +7,7 @@ import {
   reconciliarReservasPendientes,
   reintentarEmailsAlertas,
 } from "@/lib/folios/foliosService";
+import { evaluarBloqueosIguala } from "@/lib/folios/igualaService";
 
 /**
  * Consulta en The Factory (producción) si el e-NCF de una reserva sin respuesta llegó.
@@ -32,7 +33,8 @@ async function verificarEnTheFactory(consumo) {
 /**
  * GET /api/cron/folios
  * Diario: genera alertas de vencimiento/consumo/mínimo, reconcilia reservas de folios sin
- * respuesta y reintenta los emails de alerta mínima que fallaron.
+ * respuesta, reintenta los emails de alerta mínima que fallaron y avisa al administrador de los
+ * clientes bloqueados por iguala impaga.
  * Autorización: Authorization: Bearer CRON_SECRET (Vercel Cron lo envía automáticamente).
  */
 export async function GET(request) {
@@ -52,8 +54,9 @@ export async function GET(request) {
       verificar: verificarEnTheFactory,
     });
     const emails = await reintentarEmailsAlertas();
-    console.log("[cron/folios]", { alertas, reconciliacion, emails });
-    return NextResponse.json({ ok: true, alertas, reconciliacion, emails });
+    const iguala = await evaluarBloqueosIguala();
+    console.log("[cron/folios]", { alertas, reconciliacion, emails, iguala });
+    return NextResponse.json({ ok: true, alertas, reconciliacion, emails, iguala });
   } catch (error) {
     console.error("[cron/folios] Error:", error);
     return NextResponse.json({ error: "Error al ejecutar el cron de folios" }, { status: 500 });

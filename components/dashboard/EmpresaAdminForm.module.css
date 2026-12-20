@@ -13,9 +13,9 @@
 
 .configPanel {
   margin-top: 1rem;
-  border: 2px solid rgba(255, 255, 255, 0.14);
+  border: 2px solid var(--dash-card-border, rgba(255, 255, 255, 0.14));
   border-radius: 14px;
-  background: var(--dash-surface);
+  background: var(--dash-card-bg, var(--dash-surface));
   overflow: hidden;
 }
 
@@ -620,10 +620,10 @@
 }
 
 .compCard {
-  border: 1px solid var(--dash-border);
+  border: 1px solid var(--dash-card-border, var(--dash-border));
   border-radius: 12px;
   padding: 0.95rem 1rem;
-  background: var(--dash-bg-subtle);
+  background: var(--dash-card-bg, var(--dash-bg-subtle));
 }
 
 .compCardTop {

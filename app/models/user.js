@@ -174,6 +174,21 @@ const userSchema = new Schema(
           min: 1,
           max: 90,
         },
+        /**
+         * Iguala (pago mensual a Giganet). Independiente de la modalidad: si está activa, un mes
+         * sin pago registrado bloquea la emisión desde DIAS_GRACIA_IGUALA días después de su
+         * vencimiento (lib/folios/iguala.js). Sin este subdocumento la empresa no tiene iguala.
+         */
+        iguala: {
+          activa: { type: Boolean, default: false },
+          monto: { type: Number, min: 0, default: null },
+          /** Día del mes en que vence cada pago (1–31; en meses más cortos, el último día). */
+          diaVencimiento: { type: Number, min: 1, max: 31, default: null },
+          /** Primer mes cobrado (AAAA-MM): los meses anteriores no se exigen. */
+          periodoInicio: { type: String, default: null },
+          actualizadoEn: { type: Date, default: null },
+          actualizadoPor: { type: Schema.Types.ObjectId, ref: "User", default: null },
+        },
         actualizadoEn: {
           type: Date,
           default: null,
@@ -245,6 +260,7 @@ const needsUserModelRecompile =
     !existingUserModel.schema.path("empresa.folios.modalidad") ||
     existingUserModel.schema.path("empresa.theFactoryAmbiente")?.options?.default !== "demo" ||
     !existingUserModel.schema.path("empresa.folios.alertaMinimaPct") ||
+    !existingUserModel.schema.path("empresa.folios.iguala.activa") ||
     (typeof rncMaxlength === "number" && rncMaxlength < 11)
   );
 

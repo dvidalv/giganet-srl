@@ -95,9 +95,24 @@ export default function ClienteFoliosResumen() {
         </p>
       )}
 
-      {controlado && data?.bloqueoEmision && (
-        <p className={`${styles.note} ${styles.noteWarn}`} role="alert">
-          {data.bloqueoEmision.message}
+      {data?.bloqueoEmision &&
+        (controlado || data.bloqueoEmision.codigo === "FOLIOS_IGUALA_PENDIENTE") && (
+          <p className={`${styles.note} ${styles.noteWarn}`} role="alert">
+            {data.bloqueoEmision.message}
+          </p>
+        )}
+
+      {data?.iguala?.estado === "VENCIDO" && data.iguala.pendientes[0] && (
+        <p className={`${styles.note} ${styles.noteWarn}`} role="status">
+          El pago de su iguala mensual venció el {formatDia(data.iguala.pendientes[0].vencimiento)}.
+          Si no está registrado, la emisión de comprobantes se suspenderá el{" "}
+          {formatDia(data.iguala.pendientes[0].bloqueo)}.
+        </p>
+      )}
+
+      {data?.iguala?.estado === "AL_DIA" && data.iguala.proximoVencimiento && (
+        <p className={`${styles.note} ${styles.noteInfo}`}>
+          Iguala mensual al día. Próximo pago: {formatDia(data.iguala.proximoVencimiento.vencimiento)}.
         </p>
       )}
 

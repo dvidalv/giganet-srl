@@ -28,6 +28,19 @@ export async function GET() {
       estado: resumen.estado,
       controlAplica: resumen.controlAplica,
       bloqueoEmision: resumen.bloqueoEmision,
+      iguala: resumen.iguala.activa
+        ? {
+            estado: resumen.iguala.estado,
+            diaVencimiento: resumen.iguala.diaVencimiento,
+            proximoVencimiento: resumen.iguala.proximoVencimiento,
+            bloqueaDesde: resumen.iguala.bloqueaDesde,
+            pendientes: resumen.iguala.pendientes.map((p) => ({
+              periodo: p.periodo,
+              vencimiento: p.vencimiento,
+              bloqueo: p.bloqueo,
+            })),
+          }
+        : null,
       contratoActual: actual
         ? {
             codigo: actual.codigo,

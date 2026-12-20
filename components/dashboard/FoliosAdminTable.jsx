@@ -5,6 +5,7 @@ import Link from "next/link";
 import compStyles from "./EmpresaAdminForm.module.css";
 import styles from "./EmpresaFolios.module.css";
 import CampoFecha from "./CampoFecha";
+import { EstadoIgualaBadge } from "./EmpresaIgualaPanel";
 import {
   ESTADOS_FOLIOS,
   EstadoEmailAlerta,
@@ -17,7 +18,7 @@ import {
   textoDiasRestantes,
 } from "./foliosUi";
 
-const FILTROS_INICIALES = { q: "", modalidad: "", estado: "", vencDesde: "", vencHasta: "" };
+const FILTROS_INICIALES = { q: "", modalidad: "", estado: "", iguala: "", vencDesde: "", vencHasta: "" };
 const POR_PAGINA = 20;
 const ALERTAS_CRITICAS = ["VENCIDO", "CONSUMO_100", "VENCE_7"];
 
@@ -41,12 +42,12 @@ export default function FoliosAdminTable() {
     return () => clearTimeout(t);
   }, [filtros.q]);
 
-  const { modalidad, estado, vencDesde, vencHasta } = filtros;
+  const { modalidad, estado, iguala, vencDesde, vencHasta } = filtros;
   const cargarTabla = useCallback(async () => {
     setLoading(true);
     setError(null);
     const params = new URLSearchParams({ pagina: String(pagina), porPagina: String(POR_PAGINA) });
-    const extra = { q: qDebounced, modalidad, estado, vencDesde, vencHasta };
+    const extra = { q: qDebounced, modalidad, estado, iguala, vencDesde, vencHasta };
     for (const [k, v] of Object.entries(extra)) {
       if (v) params.set(k, v);
     }
@@ -57,7 +58,7 @@ export default function FoliosAdminTable() {
     } finally {
       setLoading(false);
     }
-  }, [pagina, qDebounced, modalidad, estado, vencDesde, vencHasta]);
+  }, [pagina, qDebounced, modalidad, estado, iguala, vencDesde, vencHasta]);
 
   const cargarAlertas = useCallback(async () => {
     setAlertasError(null);
@@ -118,6 +119,13 @@ export default function FoliosAdminTable() {
             <p className={styles.metricLabel}>Emisión bloqueada</p>
             <p className={styles.metricValue}>{formatNumero(t.bloqueadas)}</p>
             <p className={styles.metricHint}>Vencidas, agotadas o sin contrato</p>
+          </div>
+          <div className={styles.metric}>
+            <p className={styles.metricLabel}>Iguala</p>
+            <p className={styles.metricValue}>{formatNumero(t.conIguala ?? 0)}</p>
+            <p className={styles.metricHint}>
+              {formatNumero(t.igualaBloqueada ?? 0)} bloqueadas · {formatNumero(t.igualaVencida ?? 0)} con pago vencido
+            </p>
           </div>
         </div>
       )}
@@ -246,6 +254,24 @@ export default function FoliosAdminTable() {
             </select>
           </div>
           <div className={compStyles.compFilterEstado}>
+            <label className={compStyles.compFilterLabel} htmlFor="filtro-iguala">
+              Iguala
+            </label>
+            <select
+              id="filtro-iguala"
+              className={compStyles.compFilterSelect}
+              value={filtros.iguala}
+              onChange={(e) => setFiltro("iguala", e.target.value)}
+            >
+              <option value="">Todas</option>
+              <option value="CON_IGUALA">Con iguala</option>
+              <option value="SIN_IGUALA">Sin iguala</option>
+              <option value="AL_DIA">Iguala al día</option>
+              <option value="VENCIDO">Pago vencido</option>
+              <option value="BLOQUEADO">Bloqueadas por iguala</option>
+            </select>
+          </div>
+          <div className={compStyles.compFilterEstado}>
             <label className={compStyles.compFilterLabel} htmlFor="filtro-desde">
               Vence desde
             </label>
@@ -362,6 +388,11 @@ export default function FoliosAdminTable() {
                         </td>
                         <td>
                           <EstadoFoliosBadge estado={f.estado} />
+                          {f.iguala && (
+                            <span className={styles.historyMeta}>
+                              Iguala: <EstadoIgualaBadge estado={f.iguala.estado} />
+                            </span>
+                          )}
                         </td>
                         <td>
                           <Link href={`/dashboard/empresas/${f.id}`} className={styles.linkBtn}>

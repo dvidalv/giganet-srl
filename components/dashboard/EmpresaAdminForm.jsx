@@ -12,6 +12,7 @@ import EmpresaAdminComprobantes from "./EmpresaAdminComprobantes";
 import EmpresaAdminImportarDgii from "./EmpresaAdminImportarDgii";
 import EmpresaAdminApiKey from "./EmpresaAdminApiKey";
 import EmpresaFoliosPanel from "./EmpresaFoliosPanel";
+import EmpresaIgualaPanel from "./EmpresaIgualaPanel";
 import { ModalidadBadge } from "./foliosUi";
 import { empresasListHref } from "@/lib/empresasListSearch";
 
@@ -965,6 +966,7 @@ export default function EmpresaAdminForm({ userId }) {
       </div>
       <EmpresaAdminApiKey userId={userId} />
       <EmpresaFoliosPanel userId={userId} onModalidadChange={setModalidadFolios} />
+      <EmpresaIgualaPanel userId={userId} />
       <EmpresaAdminImportarDgii
         userId={userId}
         empresa={{

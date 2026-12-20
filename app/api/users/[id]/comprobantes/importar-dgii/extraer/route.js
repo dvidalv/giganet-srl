@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import User from "@/app/models/user";
 import {
-  corregirFilaAnteSeriesExistentes,
+  corregirFilasAnteSeriesExistentes,
   extraerSeriesEDesdeImagenes,
   fusionarExtraccionesPorImagen,
   isDgiiVisionConfigured,
@@ -101,16 +101,30 @@ export async function POST(request, { params }) {
         );
       }
       const buf = Buffer.from(await file.arrayBuffer());
-      images.push({ mediaType, data: buf });
+      images.push({ mediaType, data: buf, nombre: String(file.name || "") });
     }
 
     // Una llamada de visión por foto (evita que el modelo solo lea la primera),
     // luego se fusionan y deduplican por solicitud+autorización.
-    const porImagen = [];
-    for (const img of images) {
-      porImagen.push(await extraerSeriesEDesdeImagenes([img]));
+    // En paralelo (varias fotos no agotan el tiempo máximo de la función) y tolerante a fallos:
+    // si la IA falla con un archivo, los demás se procesan igual y se informa cuál falló.
+    const resultados = await Promise.allSettled(
+      images.map((img) => extraerSeriesEDesdeImagenes([img])),
+    );
+    if (resultados.every((r) => r.status === "rejected")) {
+      throw resultados[0].reason;
     }
+    const porImagen = resultados.map((r) => (r.status === "fulfilled" ? r.value : []));
     let filas = fusionarExtraccionesPorImagen(porImagen);
+    // Cuántas series E leyó la IA en cada archivo (antes de fusionar), para avisar si alguno no aportó.
+    const porArchivo = images.map((img, i) => {
+      const r = resultados[i];
+      if (r.status === "rejected") {
+        console.warn(`importar-dgii/extraer: falló el análisis de "${img.nombre}":`, r.reason);
+        return { nombre: img.nombre, series: 0, error: "No se pudo analizar este archivo" };
+      }
+      return { nombre: img.nombre, series: r.value.length };
+    });
 
     // Ajuste preventivo vs series de producción ya cargadas (p. ej. OCR dejó desde=1).
     try {
@@ -122,10 +136,7 @@ export async function POST(request, { params }) {
         .select("tipo_comprobante numero_inicial numero_final")
         .lean();
       if (existentes.length) {
-        filas = filas.map((fila) => {
-          const r = corregirFilaAnteSeriesExistentes(fila, existentes);
-          return r.ok ? r.fila : fila;
-        });
+        filas = corregirFilasAnteSeriesExistentes(filas, existentes);
       }
     } catch (adjErr) {
       console.warn("importar-dgii/extraer: ajuste anti-solape omitido:", adjErr);
@@ -140,6 +151,7 @@ export async function POST(request, { params }) {
       },
       filas,
       imagenesProcesadas: images.length,
+      porArchivo,
       omitidasSerieNoE: true,
     });
   } catch (err) {

@@ -128,6 +128,7 @@ export async function POST(request, { params }) {
           rnc,
           noSolicitud,
           noAutorizacion,
+          tipoComprobante: validado.body.tipo_comprobante,
         });
         if (existe) {
           omitidasPorSolicitud += 1;

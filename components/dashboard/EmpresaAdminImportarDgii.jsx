@@ -195,6 +195,20 @@ export default function EmpresaAdminImportarDgii({
       setInfo(
         `Se enviaron ${archivosEnviados} archivo${archivosEnviados === 1 ? "" : "s"} (JPG, PNG, WebP o PDF) y se extrajeron ${rows.length} serie${rows.length === 1 ? "" : "s"} E. Revise y edite antes de crear en producción.`,
       );
+      const porArchivo = Array.isArray(json.porArchivo) ? json.porArchivo : [];
+      const fallidos = porArchivo.filter((a) => a.error);
+      const sinSeries = porArchivo.filter((a) => !a.error && a.series === 0);
+      const nombres = (lista) => lista.map((a) => a.nombre || "archivo sin nombre").join(", ");
+      const avisos = [];
+      if (fallidos.length) {
+        avisos.push(`No se pudo analizar: ${nombres(fallidos)}. Vuelva a intentarlo con ese archivo.`);
+      }
+      if (sinSeries.length) {
+        avisos.push(
+          `No se leyó ninguna serie E en: ${nombres(sinSeries)}. Pruebe con una foto más nítida de ese documento o agregue la fila a mano.`,
+        );
+      }
+      if (avisos.length) setError(avisos.join(" "));
     } catch {
       setError("Error de conexión al analizar los archivos.");
     } finally {

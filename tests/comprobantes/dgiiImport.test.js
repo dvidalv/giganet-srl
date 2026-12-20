@@ -18,6 +18,7 @@ import {
   colapsarPorTipoYRangoSolapado,
   debenColapsarPorRangoSolapado,
   filaTipoCoincideConNcf,
+  corregirFilasAnteSeriesExistentes,
 } from "@/lib/comprobantes/dgiiImport";
 
 describe("dgiiImport helpers", () => {
@@ -305,8 +306,8 @@ describe("dgiiImport helpers", () => {
       no_autorizacion: "6005658999",
     };
 
-    expect(claveDedupSolicitud(e43)).toBe("sol:6010089871::aut:6005658196");
-    expect(claveDedupSolicitud(e45)).toBe("sol:6010089871::aut:6005658200");
+    expect(claveDedupSolicitud(e43)).toBe("sol:6010089871::aut:6005658196::tipo:43");
+    expect(claveDedupSolicitud(e45)).toBe("sol:6010089871::aut:6005658200::tipo:45");
     expect(claveDedupSolicitud(e43)).toBe(claveDedupSolicitud(e43Repetida));
     expect(claveDedupSolicitud(e43)).not.toBe(claveDedupSolicitud(e43OtraAut));
 
@@ -532,7 +533,7 @@ describe("dgiiImport helpers", () => {
     expect(enriched.no_solicitud).toBe("6010089871");
     expect(enriched.no_autorizacion).toBe("6005658189");
     expect(claveDedupSolicitud(enriched)).toBe(
-      "sol:6010089871::aut:6005658189",
+      "sol:6010089871::aut:6005658189::tipo:31",
     );
 
     expect(rangosSeSolapan(1, 100, 1, 100)).toBe(true);
@@ -554,5 +555,54 @@ describe("dgiiImport helpers", () => {
         existentes,
       ),
     ).toBeNull();
+  });
+});
+
+describe("importar varias imágenes a la vez", () => {
+  const leida = (tipo, desde, hasta, cantidad, sol, aut) =>
+    normalizarFilaExtraida({
+      tipoComprobante: tipo,
+      numeroDesde: `E${tipo}${String(desde).padStart(10, "0")}`,
+      numeroHasta: `E${tipo}${String(hasta).padStart(10, "0")}`,
+      cantidadAprobada: cantidad,
+      noSolicitud: sol,
+      noAutorizacion: aut,
+    });
+
+  it("conserva series de tipos distintos aunque las fotos compartan solicitud y autorización", () => {
+    const foto1 = [leida("31", 1, 1000, 1000, "6010089871", "6005658196")];
+    const foto2 = [leida("32", 1, 500, 500, "6010089871", "6005658196")];
+    const filas = fusionarExtraccionesPorImagen([foto1, foto2]);
+    expect(filas.map((f) => f.tipo_comprobante)).toEqual(["31", "32"]);
+  });
+
+  it("sigue fusionando la misma serie leída en dos fotos", () => {
+    const serie = leida("31", 1, 1000, 1000, "6010089871", "6005658196");
+    expect(fusionarExtraccionesPorImagen([[serie], [{ ...serie }]])).toHaveLength(1);
+  });
+
+  it("dos fotos con una serie cada una dan dos filas", () => {
+    const filas = fusionarExtraccionesPorImagen([
+      [leida("31", 1, 1000, 1000, "1", "2")],
+      [leida("31", 1001, 2000, 1000, "5", "6")],
+    ]);
+    expect(filas.map((f) => [f.numero_inicial, f.numero_final])).toEqual([
+      [1, 1000],
+      [1001, 2000],
+    ]);
+  });
+
+  it("no reubica dos series nuevas del mismo tipo en el mismo tramo libre", () => {
+    const nuevas = fusionarExtraccionesPorImagen([
+      [leida("31", 1, 1000, 1000, "7", "8")],
+      [leida("31", 1, 1000, 1000, "9", "10")],
+    ]);
+    expect(nuevas).toHaveLength(2);
+    const existentes = [{ tipo_comprobante: "31", numero_inicial: 1, numero_final: 500 }];
+    const ajustadas = corregirFilasAnteSeriesExistentes(nuevas, existentes);
+    expect(ajustadas.map((f) => [f.numero_inicial, f.numero_final])).toEqual([
+      [501, 1500],
+      [1501, 2500],
+    ]);
   });
 });

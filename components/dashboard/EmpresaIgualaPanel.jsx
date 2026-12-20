@@ -76,6 +76,32 @@ function textoEjemploGracia(config) {
   return `Con vencimiento el día ${dia} y ${gracia} día${gracia === 1 ? "" : "s"} de gracia, un mes sin pago bloquea la emisión ${cuando}.`;
 }
 
+function sumarDiasDia(dia, n) {
+  const [y, m, d] = dia.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/**
+ * Aviso si el primer mes cobrado ya venció: al activar, ese mes queda pendiente de inmediato
+ * (y bloqueado si también pasaron los días de gracia) hasta que se registre su pago.
+ */
+function avisoPrimerMes(config, hoy) {
+  const m = /^(\d{4})-(\d{2})$/.exec(config.periodoInicio || "");
+  const dia = Number(config.diaVencimiento);
+  const gracia = Number(config.diasGracia);
+  if (!m || !Number.isInteger(dia) || dia < 1 || dia > 31 || !Number.isInteger(gracia) || gracia < 1) return null;
+  const ultimo = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate();
+  const vence = `${config.periodoInicio}-${String(Math.min(dia, ultimo)).padStart(2, "0")}`;
+  if (vence >= hoy) return null;
+  const bloqueo = sumarDiasDia(vence, gracia);
+  const mes = formatPeriodo(config.periodoInicio);
+  const consecuencia =
+    bloqueo <= hoy
+      ? `la empresa quedará bloqueada desde ya (el bloqueo era el ${formatDia(bloqueo)})`
+      : `quedará como pago vencido y se bloqueará el ${formatDia(bloqueo)}`;
+  return `El pago de ${mes} venció el ${formatDia(vence)}: al guardar, si no registras ese pago, ${consecuencia}. Si ${mes} no se cobra, elige el mes siguiente como primer mes cobrado.`;
+}
+
 export function EstadoIgualaBadge({ estado }) {
   return (
     <span className={`${compStyles.compEstado} ${styles[CLASE_ESTADO[estado]] ?? ""}`}>
@@ -264,11 +290,29 @@ export default function EmpresaIgualaPanel({ userId }) {
               <span className={styles.metricLabel}>Cobrada desde</span>
               <span className={styles.metricValue}>{formatPeriodo(cfg.periodoInicio)}</span>
             </div>
-            <div className={styles.metric}>
-              <span className={styles.metricLabel}>Próximo vencimiento</span>
-              <span className={styles.metricValue}>{formatDia(iguala.proximoVencimiento?.vencimiento)}</span>
-              <span className={styles.metricHint}>{formatPeriodo(iguala.proximoVencimiento?.periodo)}</span>
-            </div>
+            {vencidos.length > 0 ? (
+              <div className={styles.metric}>
+                <span className={styles.metricLabel}>
+                  {vencidos.length === 1 ? "Pago pendiente" : `${vencidos.length} pagos pendientes`}
+                </span>
+                <span className={styles.metricValue}>{formatPeriodo(vencidos[0].periodo)}</span>
+                <span className={styles.metricHint}>
+                  Venció el {formatDia(vencidos[0].vencimiento)} ·{" "}
+                  {iguala.estado === "BLOQUEADO"
+                    ? `bloqueada desde el ${formatDia(iguala.bloqueaDesde)}`
+                    : `se bloquea el ${formatDia(vencidos[0].bloqueo)}`}
+                </span>
+              </div>
+            ) : (
+              <div className={styles.metric}>
+                <span className={styles.metricLabel}>Próximo pago</span>
+                <span className={styles.metricValue}>{formatPeriodo(iguala.proximoVencimiento?.periodo)}</span>
+                <span className={styles.metricHint}>
+                  Vence el {formatDia(iguala.proximoVencimiento?.vencimiento)} · bloqueo el{" "}
+                  {formatDia(iguala.proximoVencimiento?.bloqueo)} si no se registra
+                </span>
+              </div>
+            )}
           </div>
           <div className={styles.toolbar}>
             {!pago && (
@@ -337,6 +381,12 @@ export default function EmpresaIgualaPanel({ userId }) {
               />
             </label>
           </div>
+          {(() => {
+            // Solo al activar o al cambiar el primer mes: con la iguala en curso, los meses pasados ya se cobraron.
+            const cambiaInicio = !cfg.activa || config.periodoInicio !== cfg.periodoInicio;
+            const aviso = cambiaInicio ? avisoPrimerMes(config, iguala.hoy) : null;
+            return aviso ? <p className={compStyles.compMsgWarning}>{aviso}</p> : null;
+          })()}
           <p className={compStyles.compCreateHint}>
             Se exige un pago por cada mes desde el primer mes cobrado. {textoEjemploGracia(config)} El
             cliente no puede emitir hasta que se registre el pago. En meses más cortos vence el último día.

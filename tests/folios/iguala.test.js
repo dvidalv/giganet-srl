@@ -79,7 +79,7 @@ describe("iguala: reglas de fechas", () => {
     const e = estadoIguala({ ...CONFIG, periodoInicio: "2026-06" }, [], "2026-05-28");
     expect(e.estado).toBe("AL_DIA");
     expect(e.pendientes).toEqual([]);
-    expect(e.proximoVencimiento).toEqual({ periodo: "2026-06", vencimiento: "2026-06-05" });
+    expect(e.proximoVencimiento).toEqual({ periodo: "2026-06", vencimiento: "2026-06-05", bloqueo: "2026-06-10" });
   });
 
   it("con todo pagado, el próximo vencimiento es el primer mes sin pago", () => {

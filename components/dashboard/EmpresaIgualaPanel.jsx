@@ -5,6 +5,7 @@ import compStyles from "./EmpresaAdminForm.module.css";
 import styles from "./EmpresaFolios.module.css";
 import CampoFecha from "./CampoFecha";
 import { fetchJson, formatDia, formatFechaHora } from "./foliosUi";
+import { primerPeriodoCobrable } from "@/lib/folios/iguala";
 
 const ETIQUETAS_ESTADO = {
   NO_APLICA: "Sin iguala",
@@ -43,12 +44,21 @@ function formatMonto(n) {
   return `RD$ ${Number(n).toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function diaValido(valor) {
+  const n = Number(valor);
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : null;
+}
+
 function formConfig(cfg, hoy) {
+  const diaVencimiento = cfg.diaVencimiento != null ? String(cfg.diaVencimiento) : "5";
   return {
     monto: cfg.monto != null ? String(cfg.monto) : "",
-    diaVencimiento: cfg.diaVencimiento != null ? String(cfg.diaVencimiento) : "5",
+    diaVencimiento,
     diasGracia: String(cfg.diasGracia ?? 5),
-    periodoInicio: cfg.periodoInicio || hoy.slice(0, 7),
+    // Al activar: el primer mes cuyo pago todavía no vence (hoy 20 con vencimiento el 18 -> mes siguiente).
+    periodoInicio: cfg.periodoInicio || primerPeriodoCobrable(diaValido(diaVencimiento), hoy),
+    // Mientras el admin no elija el mes a mano, se recalcula al cambiar el día de vencimiento.
+    inicioAutomatico: !cfg.activa,
   };
 }
 
@@ -352,7 +362,18 @@ export default function EmpresaIgualaPanel({ userId }) {
                 required
                 className={compStyles.compModalInput}
                 value={config.diaVencimiento}
-                onChange={(e) => setConfig((c) => ({ ...c, diaVencimiento: e.target.value }))}
+                onChange={(e) => {
+                  const valor = e.target.value;
+                  setConfig((c) => {
+                    const dia = diaValido(valor);
+                    return {
+                      ...c,
+                      diaVencimiento: valor,
+                      periodoInicio:
+                        c.inicioAutomatico && dia ? primerPeriodoCobrable(dia, iguala.hoy) : c.periodoInicio,
+                    };
+                  });
+                }}
                 disabled={saving}
               />
             </label>
@@ -376,7 +397,9 @@ export default function EmpresaIgualaPanel({ userId }) {
                 required
                 className={compStyles.compModalInput}
                 value={config.periodoInicio}
-                onChange={(e) => setConfig((c) => ({ ...c, periodoInicio: e.target.value }))}
+                onChange={(e) =>
+                  setConfig((c) => ({ ...c, periodoInicio: e.target.value, inicioAutomatico: false }))
+                }
                 disabled={saving}
               />
             </label>

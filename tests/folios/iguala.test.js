@@ -7,6 +7,7 @@ import {
   bloqueoPeriodo,
   estadoIguala,
   igualaEmpresa,
+  primerPeriodoCobrable,
   sumarMeses,
   vencimientoPeriodo,
 } from "@/lib/folios/iguala";
@@ -297,5 +298,33 @@ describe("iguala: días de gracia por cliente", () => {
     expect(r.configuracion.diasGracia).toBe(8);
     const vacio = await configurarIguala({ empresaId, cambios: { diasGracia: "" }, admin: ADMIN });
     expect(vacio.configuracion.diasGracia).toBe(5);
+  });
+});
+
+describe("iguala: primer mes cobrado al activar", () => {
+  beforeAll(iniciarMongo);
+  afterAll(detenerMongo);
+  beforeEach(limpiarColecciones);
+
+  it("salta al mes siguiente si el vencimiento de este mes ya pasó", () => {
+    expect(primerPeriodoCobrable(18, "2026-12-20")).toBe("2027-01");
+    expect(primerPeriodoCobrable(18, "2026-12-18")).toBe("2026-12");
+    expect(primerPeriodoCobrable(25, "2026-12-20")).toBe("2026-12");
+    expect(primerPeriodoCobrable(31, "2026-02-28")).toBe("2026-02");
+  });
+
+  it("al activar sin primer mes, el próximo vencimiento es el del mes siguiente", async () => {
+    const empresaId = await crearEmpresa();
+    const ahora = horaRD("2026-12-20");
+    const r = await configurarIguala({
+      empresaId,
+      cambios: { activa: true, diaVencimiento: 18, diasGracia: 5 },
+      admin: ADMIN,
+      ahora,
+    });
+    expect(r.configuracion.periodoInicio).toBe("2027-01");
+    expect(r.estado).toBe("AL_DIA");
+    expect(r.proximoVencimiento).toEqual({ periodo: "2027-01", vencimiento: "2027-01-18", bloqueo: "2027-01-23" });
+    expect((await reservarFolio({ userId: empresaId, ncf: "E320000000001", ahora })).permitido).toBe(true);
   });
 });

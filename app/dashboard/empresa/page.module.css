@@ -13,9 +13,10 @@
 
 /* Card container */
 .card {
-  background: var(--dash-surface);
+  background: var(--dash-section-bg, var(--dash-surface));
+  border: 1px solid var(--dash-section-border, var(--dash-border));
   border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--dash-section-shadow, 0 4px 20px rgba(0, 0, 0, 0.08));
   overflow: hidden;
   /* Crema suave en lugar de blanco puro (#fff / --dash-text del tema) */
   --dash-text: #fdf6f0;

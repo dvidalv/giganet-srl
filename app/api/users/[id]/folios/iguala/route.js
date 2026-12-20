@@ -17,7 +17,7 @@ export async function GET(request, { params }) {
 
 /**
  * PATCH /api/users/[id]/folios/iguala - Activar/desactivar o cambiar la iguala (solo admin).
- * Body: { activa?, monto?, diaVencimiento?, periodoInicio? (AAAA-MM), motivo? }
+ * Body: { activa?, monto?, diaVencimiento?, diasGracia?, periodoInicio? (AAAA-MM), motivo? }
  */
 export async function PATCH(request, { params }) {
   const check = await requireAdmin();
@@ -26,7 +26,7 @@ export async function PATCH(request, { params }) {
   try {
     const body = await leerJson(request);
     const { motivo, ...cambios } = body || {};
-    const permitidos = ["activa", "monto", "diaVencimiento", "periodoInicio"];
+    const permitidos = ["activa", "monto", "diaVencimiento", "diasGracia", "periodoInicio"];
     const filtrados = Object.fromEntries(
       Object.entries(cambios).filter(([k]) => permitidos.includes(k)),
     );

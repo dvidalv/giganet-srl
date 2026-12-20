@@ -47,6 +47,7 @@ function formConfig(cfg, hoy) {
   return {
     monto: cfg.monto != null ? String(cfg.monto) : "",
     diaVencimiento: cfg.diaVencimiento != null ? String(cfg.diaVencimiento) : "5",
+    diasGracia: String(cfg.diasGracia ?? 5),
     periodoInicio: cfg.periodoInicio || hoy.slice(0, 7),
   };
 }
@@ -61,6 +62,18 @@ function formPago(iguala) {
     referencia: "",
     observaciones: "",
   };
+}
+
+/** Ejemplo con los valores del formulario: "Con vencimiento el día 5 y 5 días de gracia, ..." */
+function textoEjemploGracia(config) {
+  const dia = Number(config.diaVencimiento);
+  const gracia = Number(config.diasGracia);
+  if (!Number.isInteger(dia) || dia < 1 || dia > 31 || config.diasGracia === "" || !Number.isInteger(gracia) || gracia < 1) {
+    return "";
+  }
+  const desde = dia + gracia;
+  const cuando = desde <= 28 ? `desde el día ${desde} del mismo mes` : `${gracia} días después del vencimiento`;
+  return `Con vencimiento el día ${dia} y ${gracia} día${gracia === 1 ? "" : "s"} de gracia, un mes sin pago bloquea la emisión ${cuando}.`;
 }
 
 export function EstadoIgualaBadge({ estado }) {
@@ -124,6 +137,7 @@ export default function EmpresaIgualaPanel({ userId }) {
           activa: true,
           monto: config.monto,
           diaVencimiento: Number(config.diaVencimiento),
+          diasGracia: config.diasGracia === "" ? null : Number(config.diasGracia),
           periodoInicio: config.periodoInicio,
         };
     const ok = await enviar(
@@ -183,7 +197,7 @@ export default function EmpresaIgualaPanel({ userId }) {
           <h2 id="iguala-heading" className={compStyles.compTitle}>Iguala mensual</h2>
           <p className={compStyles.compSubtitle}>
             Para clientes que pagan una cuota mensual. Si un mes queda sin pago registrado, el
-            cliente no puede emitir comprobantes desde {iguala.diasGracia} días después del
+            cliente no puede emitir comprobantes al agotarse sus días de gracia después del
             vencimiento, sin importar la modalidad de folios.
           </p>
         </div>
@@ -242,7 +256,9 @@ export default function EmpresaIgualaPanel({ userId }) {
             <div className={styles.metric}>
               <span className={styles.metricLabel}>Vence cada mes</span>
               <span className={styles.metricValue}>Día {cfg.diaVencimiento}</span>
-              <span className={styles.metricHint}>Bloqueo {iguala.diasGracia} días después</span>
+              <span className={styles.metricHint}>
+                {`${iguala.diasGracia} día${iguala.diasGracia === 1 ? "" : "s"} de gracia`}
+              </span>
             </div>
             <div className={styles.metric}>
               <span className={styles.metricLabel}>Cobrada desde</span>
@@ -297,6 +313,19 @@ export default function EmpresaIgualaPanel({ userId }) {
               />
             </label>
             <label>
+              Días de gracia *
+              <input
+                type="number"
+                min={1}
+                max={60}
+                required
+                className={compStyles.compModalInput}
+                value={config.diasGracia}
+                onChange={(e) => setConfig((c) => ({ ...c, diasGracia: e.target.value }))}
+                disabled={saving}
+              />
+            </label>
+            <label>
               Primer mes cobrado *
               <input
                 type="month"
@@ -309,9 +338,8 @@ export default function EmpresaIgualaPanel({ userId }) {
             </label>
           </div>
           <p className={compStyles.compCreateHint}>
-            Se exige un pago por cada mes desde el primer mes cobrado. Si el pago del mes no está
-            registrado {iguala.diasGracia} días después del vencimiento (ej.: vence el 5, se bloquea el
-            10), el cliente no puede emitir hasta que se registre. En meses más cortos vence el último día.
+            Se exige un pago por cada mes desde el primer mes cobrado. {textoEjemploGracia(config)} El
+            cliente no puede emitir hasta que se registre el pago. En meses más cortos vence el último día.
           </p>
           {cfg.activa && (
             <label className={compStyles.compEditorFull}>

@@ -176,7 +176,7 @@ const userSchema = new Schema(
         },
         /**
          * Iguala (pago mensual a Giganet). Independiente de la modalidad: si está activa, un mes
-         * sin pago registrado bloquea la emisión desde DIAS_GRACIA_IGUALA días después de su
+         * sin pago registrado bloquea la emisión desde `diasGracia` días después de su
          * vencimiento (lib/folios/iguala.js). Sin este subdocumento la empresa no tiene iguala.
          */
         iguala: {
@@ -184,6 +184,8 @@ const userSchema = new Schema(
           monto: { type: Number, min: 0, default: null },
           /** Día del mes en que vence cada pago (1–31; en meses más cortos, el último día). */
           diaVencimiento: { type: Number, min: 1, max: 31, default: null },
+          /** Días después del vencimiento en que se bloquea la emisión (1–60; sin valor: 5). */
+          diasGracia: { type: Number, min: 1, max: 60, default: null },
           /** Primer mes cobrado (AAAA-MM): los meses anteriores no se exigen. */
           periodoInicio: { type: String, default: null },
           actualizadoEn: { type: Date, default: null },

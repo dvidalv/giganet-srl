@@ -249,3 +249,53 @@ describe("iguala: servicio y emisión", () => {
     expect(filtrado.items[0].iguala).toMatchObject({ estado: "BLOQUEADO", pendientes: 1 });
   });
 });
+
+describe("iguala: días de gracia por cliente", () => {
+  beforeAll(iniciarMongo);
+  afterAll(detenerMongo);
+  beforeEach(limpiarColecciones);
+
+  it("usa 5 días por defecto y respeta los configurados", () => {
+    expect(igualaEmpresa({ folios: { iguala: CONFIG } }).diasGracia).toBe(5);
+    const diez = { ...CONFIG, diasGracia: 10 };
+    expect(igualaEmpresa({ folios: { iguala: diez } }).diasGracia).toBe(10);
+    expect(bloqueoPeriodo("2026-03", 5, 10)).toBe("2026-03-15");
+    expect(bloqueoPeriodo("2026-03", 5, 1)).toBe("2026-03-06");
+    const cfg = igualaEmpresa({ folios: { iguala: diez } });
+    expect(estadoIguala(cfg, ["2026-01", "2026-02"], "2026-03-14").estado).toBe("VENCIDO");
+    expect(estadoIguala(cfg, ["2026-01", "2026-02"], "2026-03-15").estado).toBe("BLOQUEADO");
+  });
+
+  it("aplica los días de gracia de cada cliente al emitir", async () => {
+    const ahora = horaRD("2026-02-12");
+    const config = { activa: true, diaVencimiento: 5, periodoInicio: "2026-02" };
+    const estricta = await crearEmpresa();
+    const flexible = await crearEmpresa();
+    await configurarIguala({ empresaId: estricta, cambios: { ...config, diasGracia: 2 }, admin: ADMIN, ahora });
+    await configurarIguala({ empresaId: flexible, cambios: { ...config, diasGracia: 15 }, admin: ADMIN, ahora });
+
+    expect((await reservarFolio({ userId: estricta, ncf: "E320000000001", ahora })).codigo).toBe(
+      "FOLIOS_IGUALA_PENDIENTE",
+    );
+    expect((await reservarFolio({ userId: flexible, ncf: "E320000000001", ahora })).permitido).toBe(true);
+
+    const estado = await obtenerIgualaEmpresa(flexible, { ahora });
+    expect(estado).toMatchObject({ diasGracia: 15, estado: "VENCIDO" });
+    expect(estado.pendientes[0].bloqueo).toBe("2026-02-20");
+  });
+
+  it("valida el rango y vuelve al valor por defecto si se deja vacío", async () => {
+    const empresaId = await crearEmpresa();
+    const base = { activa: true, diaVencimiento: 5, periodoInicio: "2026-02" };
+    await expect(configurarIguala({ empresaId, cambios: { ...base, diasGracia: 0 }, admin: ADMIN })).rejects.toThrow(
+      /entre 1 y 60/,
+    );
+    await expect(configurarIguala({ empresaId, cambios: { ...base, diasGracia: 61 }, admin: ADMIN })).rejects.toThrow(
+      /entre 1 y 60/,
+    );
+    const r = await configurarIguala({ empresaId, cambios: { ...base, diasGracia: 8 }, admin: ADMIN });
+    expect(r.configuracion.diasGracia).toBe(8);
+    const vacio = await configurarIguala({ empresaId, cambios: { diasGracia: "" }, admin: ADMIN });
+    expect(vacio.configuracion.diasGracia).toBe(5);
+  });
+});

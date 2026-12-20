@@ -15,6 +15,7 @@ export async function GET(request) {
       estado: searchParams.get("estado") || "",
       vencDesde: searchParams.get("vencDesde") || "",
       vencHasta: searchParams.get("vencHasta") || "",
+      iguala: searchParams.get("iguala") || "",
       pagina: searchParams.get("pagina"),
       porPagina: searchParams.get("porPagina"),
     });

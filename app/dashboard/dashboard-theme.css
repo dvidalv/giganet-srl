@@ -9,6 +9,14 @@
   --dash-surface: #0c0c0c;
   --dash-surface-2: #111111;
   --dash-surface-hover: #161616;
+  /* Recuadros de sección (ficha de empresa, folios): más claros que la página y con borde visible. */
+  --dash-section-bg: #141414;
+  --dash-section-border: rgba(255, 255, 255, 0.16);
+  --dash-section-accent: rgba(255, 77, 0, 0.55);
+  --dash-section-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+  /* Tarjetas dentro de una sección (contratos de folio, comprobantes, paneles del formulario). */
+  --dash-card-bg: #1c1c1c;
+  --dash-card-border: rgba(255, 255, 255, 0.15);
   --dash-border: rgba(255, 255, 255, 0.08);
   --dash-border-strong: rgba(255, 255, 255, 0.12);
   --dash-text: #ffffff;

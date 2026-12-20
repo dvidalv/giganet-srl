@@ -28,6 +28,11 @@ export const ETIQUETAS_ACCION = {
   ALERTA_ATENDIDA: "Alerta atendida",
   ALERTA_MINIMA_CONFIGURADA: "Alerta mínima configurada",
   ALERTA_MINIMA_REARMADA: "Alerta mínima rearmada",
+  IGUALA_ACTIVADA: "Iguala activada",
+  IGUALA_DESACTIVADA: "Iguala desactivada",
+  IGUALA_CONFIGURADA: "Iguala modificada",
+  IGUALA_PAGO_REGISTRADO: "Pago de iguala registrado",
+  IGUALA_PAGO_ANULADO: "Pago de iguala anulado",
 };
 
 /** Indicador de envío del email de una alerta MINIMO; nada para los demás tipos. */

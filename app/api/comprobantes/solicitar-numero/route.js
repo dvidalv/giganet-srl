@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { hashApiKey } from "@/utils/apiKey";
 import { getComprobanteModelForUserId } from "@/lib/comprobantesStore";
+import { motivoBloqueoIgualaPorUsuario } from "@/lib/folios/igualaService";
+import { BLOQUEOS_FOLIOS } from "@/lib/folios/mensajes";
 
 /** @param {string} reqId */
 function logSn(reqId, ...args) {
@@ -114,6 +116,17 @@ export async function POST(request) {
   logSn(reqId,"✓ Validaciones básicas pasadas");
 
   try {
+    // Iguala impaga: rechazar antes de consumir un número que enviar-factura no dejaría emitir.
+    const motivoBloqueo = solo_preview ? null : await motivoBloqueoIgualaPorUsuario(userId);
+    if (motivoBloqueo) {
+      const { httpStatus, message } = BLOQUEOS_FOLIOS[motivoBloqueo];
+      logSn(reqId, `FIN ${httpStatus} ${motivoBloqueo} (${Date.now() - t0}ms)`);
+      return NextResponse.json(
+        { error: message, mensaje: message, errorType: motivoBloqueo },
+        { status: httpStatus },
+      );
+    }
+
     logSn(reqId,"Obteniendo modelo Comprobante...");
     const Comprobante = await getComprobanteModelForUserId(userId);
     logSn(reqId,"✓ Modelo Comprobante obtenido");

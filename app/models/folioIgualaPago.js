@@ -29,6 +29,8 @@ const folioIgualaPagoSchema = new mongoose.Schema(
       match: [/^\d{4}-\d{2}-\d{2}$/, "Fecha de pago inválida (AAAA-MM-DD)"],
     },
     metodo: { type: String, default: "", maxlength: 60 },
+    /** Banco de origen; solo cuando el método es transferencia. */
+    banco: { type: String, default: "", maxlength: 60 },
     referencia: { type: String, default: "", maxlength: 120 },
     observaciones: { type: String, default: "", maxlength: 500 },
     estado: {

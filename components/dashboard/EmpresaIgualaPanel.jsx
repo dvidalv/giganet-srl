@@ -4,8 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import compStyles from "./EmpresaAdminForm.module.css";
 import styles from "./EmpresaFolios.module.css";
 import CampoFecha from "./CampoFecha";
+import MoneyInput from "./MoneyInput";
 import { fetchJson, formatDia, formatFechaHora } from "./foliosUi";
-import { primerPeriodoCobrable } from "@/lib/folios/iguala";
+import {
+  BANCOS_IGUALA,
+  METODOS_PAGO_IGUALA,
+  METODO_TRANSFERENCIA,
+  primerPeriodoCobrable,
+} from "@/lib/folios/iguala";
 
 const ETIQUETAS_ESTADO = {
   NO_APLICA: "Sin iguala",
@@ -69,6 +75,7 @@ function formPago(iguala) {
     monto: iguala.configuracion.monto != null ? String(iguala.configuracion.monto) : "",
     fechaPago: iguala.hoy,
     metodo: "",
+    banco: "",
     referencia: "",
     observaciones: "",
   };
@@ -343,12 +350,10 @@ export default function EmpresaIgualaPanel({ userId }) {
           <div className={compStyles.compEditorGrid}>
             <label>
               Cuota mensual (RD$)
-              <input
-                type="text"
-                inputMode="decimal"
+              <MoneyInput
                 className={compStyles.compModalInput}
                 value={config.monto}
-                onChange={(e) => setConfig((c) => ({ ...c, monto: e.target.value }))}
+                onValueChange={(monto) => setConfig((c) => ({ ...c, monto }))}
                 placeholder="Ej. 5,000.00"
                 disabled={saving}
               />
@@ -460,13 +465,11 @@ export default function EmpresaIgualaPanel({ userId }) {
             </label>
             <label>
               Monto (RD$) *
-              <input
-                type="text"
-                inputMode="decimal"
+              <MoneyInput
                 required
                 className={compStyles.compModalInput}
                 value={pago.monto}
-                onChange={(e) => setPago((p) => ({ ...p, monto: e.target.value }))}
+                onValueChange={(monto) => setPago((p) => ({ ...p, monto }))}
                 disabled={saving}
               />
             </label>
@@ -481,15 +484,35 @@ export default function EmpresaIgualaPanel({ userId }) {
             </label>
             <label>
               Método
-              <input
-                type="text"
+              <select
                 className={compStyles.compModalInput}
                 value={pago.metodo}
-                onChange={(e) => setPago((p) => ({ ...p, metodo: e.target.value }))}
-                placeholder="Transferencia, efectivo…"
+                onChange={(e) => setPago((p) => ({ ...p, metodo: e.target.value, banco: "" }))}
                 disabled={saving}
-              />
+              >
+                <option value="">Seleccionar…</option>
+                {METODOS_PAGO_IGUALA.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
             </label>
+            {pago.metodo === METODO_TRANSFERENCIA && (
+              <label>
+                Banco de origen *
+                <select
+                  required
+                  className={compStyles.compModalInput}
+                  value={pago.banco}
+                  onChange={(e) => setPago((p) => ({ ...p, banco: e.target.value }))}
+                  disabled={saving}
+                >
+                  <option value="">Seleccionar…</option>
+                  {BANCOS_IGUALA.map((b) => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               Referencia
               <input
@@ -532,7 +555,7 @@ export default function EmpresaIgualaPanel({ userId }) {
                   <th scope="col">Mes</th>
                   <th scope="col" className={styles.num}>Monto</th>
                   <th scope="col">Fecha de pago</th>
-                  <th scope="col">Método / referencia</th>
+                  <th scope="col">Método / banco / referencia</th>
                   <th scope="col">Registrado por</th>
                   <th scope="col">Estado</th>
                   <th scope="col" aria-label="Acciones" />
@@ -544,7 +567,7 @@ export default function EmpresaIgualaPanel({ userId }) {
                     <td>{formatPeriodo(p.periodo)}</td>
                     <td className={styles.num}>{formatMonto(p.monto)}</td>
                     <td>{formatDia(p.fechaPago)}</td>
-                    <td>{[p.metodo, p.referencia].filter(Boolean).join(" · ") || "—"}</td>
+                    <td>{[p.metodo, p.banco, p.referencia].filter(Boolean).join(" · ") || "—"}</td>
                     <td>{p.adminEmail || "—"}</td>
                     <td title={p.motivoAnulacion || undefined}>
                       {p.estado === "anulado" ? `Anulado: ${p.motivoAnulacion}` : "Registrado"}

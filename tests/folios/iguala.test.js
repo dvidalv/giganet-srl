@@ -221,6 +221,19 @@ describe("iguala: servicio y emisión", () => {
     expect(estado.pagos.map((p) => p.estado)).toEqual(["registrado", "anulado"]);
   });
 
+  it("guarda el banco solo en las transferencias", async () => {
+    const empresaId = await empresaConIguala();
+    const ahora = horaRD("2026-03-03");
+    const transferencia = await registrarPagoIguala({
+      empresaId, periodo: "2026-02", metodo: "Transferencia", banco: "Banreservas", admin: ADMIN, ahora,
+    });
+    expect(transferencia.iguala.pagos[0]).toMatchObject({ metodo: "Transferencia", banco: "Banreservas" });
+    const efectivo = await registrarPagoIguala({
+      empresaId, periodo: "2026-03", metodo: "Efectivo", banco: "Banreservas", admin: ADMIN, ahora,
+    });
+    expect(efectivo.pago).toMatchObject({ metodo: "Efectivo", banco: "" });
+  });
+
   it("rechaza pagos fuera de rango", async () => {
     const empresaId = await empresaConIguala();
     const ahora = horaRD("2026-02-20");

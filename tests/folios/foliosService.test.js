@@ -407,6 +407,43 @@ describe("alertas", () => {
   });
 });
 
+describe("saldo confirmado por The Factory", () => {
+  const confirmar = (empresaId, contratoId, saldoTheFactory) =>
+    actualizarContrato({ empresaId, contratoId, cambios: { saldoTheFactory }, admin: ADMIN, ahora: ENERO });
+
+  it("reajusta el consumo de un contrato agotado y permite emitir justo ese saldo", async () => {
+    const { empresaId, contrato } = await empresaControlada({ cantidad: 3, asignados: 3 });
+    for (let i = 1; i <= 3; i += 1) await emitir(empresaId, `E32000000000${i}`);
+    expect((await emitir(empresaId, "E320000000004")).codigo).toBe("FOLIOS_AGOTADOS");
+
+    const c = await confirmar(empresaId, contrato.id, { cantidad: 1, ajustarConsumo: true });
+    expect(c).toMatchObject({ consumidos: 2, ajusteConsumo: -1, disponible: 1 });
+    const recalculado = await recalcularContadores({ empresaId, contratoId: contrato.id, admin: ADMIN, ahora: ENERO });
+    expect(recalculado).toMatchObject({ consumidos: 2, disponible: 1 });
+
+    expect((await emitir(empresaId, "E320000000004")).permitido).toBe(true);
+    expect((await emitir(empresaId, "E320000000005")).codigo).toBe("FOLIOS_AGOTADOS");
+
+    // Reconfirmar el mismo número vuelve a conciliar.
+    expect(await confirmar(empresaId, contrato.id, { cantidad: 1, ajustarConsumo: true })).toMatchObject({ disponible: 1 });
+  });
+
+  it("también baja los disponibles, respeta reservas y no toca el consumo al editar solo la nota", async () => {
+    const { empresaId, contrato } = await empresaControlada({ cantidad: 100, asignados: 50 });
+    await reservarFolio({ userId: empresaId, ncf: "E320000000001", tipoComprobante: "32", ahora: ENERO });
+    const c = await confirmar(empresaId, contrato.id, { cantidad: 20, ajustarConsumo: true });
+    expect(c).toMatchObject({ consumidos: 29, reservados: 1, disponible: 20 });
+    await emitir(empresaId, "E320000000002");
+    const nota = await confirmar(empresaId, contrato.id, { cantidad: 20, nota: "Portal" });
+    expect(nota).toMatchObject({ consumidos: 30, disponible: 19 });
+  });
+
+  it("rechaza un saldo mayor que lo asignado", async () => {
+    const { empresaId, contrato } = await empresaControlada({ cantidad: 100, asignados: 50 });
+    await expect(confirmar(empresaId, contrato.id, { cantidad: 51, ajustarConsumo: true })).rejects.toThrow(/no puede superar lo asignado/);
+  });
+});
+
 describe("empresas que ya venían emitiendo", () => {
   it("el contrato arranca con fecha de inicio pasada y los consumidos a la fecha", async () => {
     const empresaId = await crearEmpresa({ modalidad: "CONTROLADO" });

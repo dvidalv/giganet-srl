@@ -62,7 +62,7 @@ const folioContratoSchema = new mongoose.Schema(
       ref: "FolioContrato",
       default: null,
     },
-    /** Saldo informado por The Factory (registro manual; no es el consumo interno calculado). */
+    /** Saldo informado por The Factory (registro manual; al confirmarlo se concilia el consumo vía `ajusteConsumo`). */
     saldoTheFactory: {
       cantidad: { type: Number, default: null },
       fecha: { type: Date, default: null },

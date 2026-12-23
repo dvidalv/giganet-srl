@@ -46,7 +46,7 @@ function draftDesdeContrato(c) {
     fechaVencimiento: c.fechaVencimiento,
     consumoPrevio: String(c.consumoPrevio || 0),
     observaciones: c.observaciones || "",
-    saldoCantidad: c.saldoTheFactory?.cantidad ?? "",
+    saldoCantidad: "",
     saldoNota: c.saldoTheFactory?.nota || "",
     motivo: "",
   };
@@ -143,12 +143,17 @@ export default function FolioContratoCard({ userId, contrato, hoy, umbralAlerta 
     if (draft.observaciones !== (contrato.observaciones || "")) {
       cambios.observaciones = draft.observaciones;
     }
-    const saldoActual = contrato.saldoTheFactory?.cantidad ?? "";
-    if (
-      String(draft.saldoCantidad) !== String(saldoActual) ||
-      draft.saldoNota !== (contrato.saldoTheFactory?.nota || "")
-    ) {
-      cambios.saldoTheFactory = { cantidad: draft.saldoCantidad, nota: draft.saldoNota };
+    if (String(draft.saldoCantidad) !== "") {
+      cambios.saldoTheFactory = {
+        cantidad: draft.saldoCantidad,
+        nota: draft.saldoNota,
+        ajustarConsumo: true,
+      };
+    } else if (draft.saldoNota !== (contrato.saldoTheFactory?.nota || "")) {
+      cambios.saldoTheFactory = {
+        cantidad: contrato.saldoTheFactory?.cantidad ?? null,
+        nota: draft.saldoNota,
+      };
     }
     if (!Object.keys(cambios).length) {
       setError("No hay cambios para guardar.");
@@ -423,9 +428,16 @@ export default function FolioContratoCard({ userId, contrato, hoy, umbralAlerta 
               <CampoNumero
                 value={draft.saldoCantidad}
                 onChange={(v) => setDraft((d) => ({ ...d, saldoCantidad: v }))}
-                placeholder="Opcional"
+                placeholder={
+                  contrato.saldoTheFactory?.cantidad != null
+                    ? `Último: ${formatNumero(contrato.saldoTheFactory.cantidad)}`
+                    : "Opcional"
+                }
                 disabled={saving}
               />
+              <span className={styles.subtle}>
+                Al guardar, los disponibles se ajustan a este saldo.
+              </span>
             </label>
             <label>
               Fecha de inicio *

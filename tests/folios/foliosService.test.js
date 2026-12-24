@@ -405,6 +405,40 @@ describe("alertas", () => {
     const tipos = (await FolioAlerta.find({ contrato: contrato.id }).lean()).map((a) => a.tipo);
     expect(tipos).toContain("CONSUMO_100");
   });
+
+  it("oculta las alertas del contrato agotado cuando hay un contrato nuevo", async () => {
+    const { empresaId, contrato } = await empresaControlada({ cantidad: 10, asignados: 10 });
+    await ajustarConsumo({ empresaId, contratoId: contrato.id, cantidad: 10, motivo: "Conciliación", admin: ADMIN, ahora: ENERO });
+    const visibles = async () => {
+      const resumen = await obtenerResumenEmpresa(empresaId, { ahora: ENERO });
+      const panel = await listarPanelFolios({ ahora: ENERO });
+      const lista = await listarAlertas({ ahora: ENERO });
+      expect(panel.totales.alertas).toBe(resumen.alertas.length);
+      expect(lista).toHaveLength(resumen.alertas.length);
+      return resumen.alertas;
+    };
+    const guardadas = await FolioAlerta.countDocuments();
+    expect(guardadas).toBeGreaterThan(0);
+    expect(await visibles()).toHaveLength(guardadas);
+
+    const nuevo = await crearContrato({
+      empresaId,
+      cantidadContratada: 10,
+      fechaInicio: "2026-01-15",
+      fechaVencimiento: "2027-01-15",
+      asignacionInicial: 10,
+      admin: ADMIN,
+      ahora: ENERO,
+    });
+    expect(await visibles()).toHaveLength(0);
+    expect(await FolioAlerta.countDocuments()).toBe(guardadas);
+
+    // Si el nuevo también se agota, solo se ven las suyas.
+    await ajustarConsumo({ empresaId, contratoId: nuevo.id, cantidad: 10, motivo: "Conciliación", admin: ADMIN, ahora: ENERO });
+    const alertas = await visibles();
+    expect(alertas.length).toBeGreaterThan(0);
+    expect(alertas.every((a) => a.contrato === nuevo.id)).toBe(true);
+  });
 });
 
 describe("saldo confirmado por The Factory", () => {

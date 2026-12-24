@@ -317,6 +317,114 @@
   color: var(--dash-text-muted);
 }
 
+.resumenActual {
+  margin: 0 0 0.75rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--dash-border);
+  border-radius: 10px;
+  background: var(--dash-bg-subtle);
+}
+
+.resumenActualHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 0.8rem;
+}
+
+.disponible {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--dash-text-secondary);
+}
+
+.disponibleValor {
+  margin-right: 0.3rem;
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--dash-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.disponibleBajo {
+  color: var(--dash-warn);
+}
+
+.disponibleAgotado {
+  color: var(--dash-danger);
+}
+
+.resumenVigencia {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--dash-text-secondary);
+}
+
+.resumenVigencia span {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--dash-text-muted);
+}
+
+.resumenUso {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.25rem;
+  margin: 0.65rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--dash-text-muted);
+}
+
+.resumenUso strong {
+  color: var(--dash-text-secondary);
+}
+
+.resumenPendiente {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--dash-warn);
+}
+
+.ajusteAlerta {
+  margin: 0 0 1rem;
+}
+
+.ajusteAlertaResumen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  width: fit-content;
+  padding: 0.35rem 0.1rem;
+  font-size: 0.8125rem;
+  color: var(--dash-text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.ajusteAlertaResumen::-webkit-details-marker {
+  display: none;
+}
+
+.ajusteAlertaResumen:focus-visible {
+  outline: 2px solid var(--dash-primary-mid);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.ajusteAlertaCambiar {
+  font-weight: 600;
+  color: var(--dash-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ajusteAlerta[open] .alertaMinima {
+  margin: 0.4rem 0 0;
+}
+
 .progress {
   margin: 0 0 1.1rem;
 }
@@ -353,24 +461,6 @@
 
 .progressConsumidoAlto {
   background: var(--dash-danger-strong);
-}
-
-.progressLegend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.9rem;
-  margin-top: 0.4rem;
-  font-size: 0.72rem;
-  color: var(--dash-text-muted);
-}
-
-.legendDot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 0.3rem;
-  border-radius: 50%;
-  vertical-align: middle;
 }
 
 .alertList {

@@ -104,6 +104,71 @@ function textoAlertaMinima(pct, bloque, disponible) {
   return `Bloque actual: ${formatNumero(bloque)} folios, quedan ${formatNumero(disponible)}. Se enviará un email a Giganet cuando ${cantidad} o menos (${pct} % del bloque); cada asignación nueva rearma la alerta.`;
 }
 
+function textoAvisoCorto(pct, umbral) {
+  if (!pct) return "Aviso por email desactivado";
+  return umbral
+    ? `Aviso por email cuando queden ${formatNumero(umbral)} folios o menos (${pct} %)`
+    : `Aviso por email cuando quede el ${pct} % o menos`;
+}
+
+/** Lo esencial del contrato en uso: cuánto queda, de cuánto y hasta cuándo. */
+function ResumenContratoActual({ contrato, umbral }) {
+  const { cantidadContratada, consumidos, disponible, asignados, pendienteAsignar, reservados, consumoPrevio } = contrato;
+  const saldo = contrato.saldoTheFactory;
+  const bajo = umbral != null && disponible <= umbral;
+  const claseValor = disponible === 0 ? styles.disponibleAgotado : bajo ? styles.disponibleBajo : "";
+  return (
+    <div className={styles.resumenActual}>
+      <div className={styles.resumenActualHead}>
+        <p className={styles.disponible}>
+          <span className={`${styles.disponibleValor} ${claseValor}`}>{formatNumero(disponible)}</span>{" "}
+          {disponible === 1 ? "folio disponible" : "folios disponibles"} para emitir
+        </p>
+        <p className={styles.resumenVigencia}>
+          Vence el <strong>{formatDia(contrato.fechaVencimiento)}</strong>
+          <span>{textoDiasRestantes(contrato.diasRestantes)}</span>
+        </p>
+      </div>
+      <div
+        className={styles.progressTrack}
+        role="progressbar"
+        aria-label="Folios consumidos del contrato"
+        aria-valuemin={0}
+        aria-valuemax={cantidadContratada}
+        aria-valuenow={consumidos}
+      >
+        <span
+          className={styles.progressAsignado}
+          style={{ width: `${porcentaje(asignados, cantidadContratada)}%` }}
+        />
+        <span
+          className={`${styles.progressConsumido} ${contrato.porcentajeConsumo >= 80 ? styles.progressConsumidoAlto : ""}`}
+          style={{ width: `${porcentaje(consumidos, cantidadContratada)}%` }}
+        />
+      </div>
+      <p className={styles.resumenUso}>
+        <span>
+          <strong>{formatNumero(consumidos)}</strong> consumidos de{" "}
+          <strong>{formatNumero(cantidadContratada)}</strong> contratados ({contrato.porcentajeConsumo} %)
+        </span>
+        {reservados > 0 && <span>{formatNumero(reservados)} en proceso</span>}
+        {consumoPrevio > 0 && <span>{formatNumero(consumoPrevio)} consumidos antes del control</span>}
+        {saldo?.cantidad != null && (
+          <span>
+            Saldo en The Factory: {formatNumero(saldo.cantidad)} (confirmado {formatFechaHora(saldo.fecha)})
+          </span>
+        )}
+      </p>
+      {pendienteAsignar > 0 && (
+        <p className={styles.resumenPendiente}>
+          Faltan <strong>{formatNumero(pendienteAsignar)}</strong> folios por asignar en The Factory; hasta
+          entonces no se pueden emitir.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function hayContratoUtil(contratos) {
   return contratos.some((c) => !["VENCIDO", "CANCELADO"].includes(c.estadoCalculado));
 }
@@ -154,7 +219,11 @@ export default function EmpresaFoliosPanel({ userId, onModalidadChange }) {
 
   const { vigentes, historicos } = useMemo(() => {
     const lista = resumen?.contratos ?? [];
-    const esHistorico = (c) => ["VENCIDO", "CANCELADO"].includes(c.estadoCalculado);
+    const actualId = resumen?.contratoActual?.id;
+    // Un contrato agotado solo se queda a la vista si es el que está en uso.
+    const esHistorico = (c) =>
+      ["VENCIDO", "CANCELADO"].includes(c.estadoCalculado) ||
+      (c.estadoCalculado === "AGOTADO" && Boolean(actualId) && c.id !== actualId);
     return {
       vigentes: lista.filter((c) => !esHistorico(c)),
       historicos: lista.filter(esHistorico),
@@ -312,8 +381,7 @@ export default function EmpresaFoliosPanel({ userId, onModalidadChange }) {
             Control de folios
           </h2>
           <p className={compStyles.compSubtitle}>
-            Paquetes de folios e-CF vendidos a esta empresa. Las asignaciones registran lo cargado
-            manualmente en The Factory; el vencimiento comercial lo define el contrato.
+            Folios e-CF contratados por esta empresa y los que le quedan para emitir.
           </p>
         </div>
         <div className={compStyles.compHeaderActions}>
@@ -417,172 +485,89 @@ export default function EmpresaFoliosPanel({ userId, onModalidadChange }) {
       )}
 
       {controlado && actual && (
-        <>
-          <p className={styles.subtle} style={{ margin: "0 0 0.5rem" }}>
-            Contrato en uso: <strong>{actual.codigo}</strong>
-          </p>
-          <div className={styles.metrics}>
-            <div className={styles.metric}>
-              <p className={styles.metricLabel}>Contratados</p>
-              <p className={styles.metricValue}>{formatNumero(actual.cantidadContratada)}</p>
-            </div>
-            <div className={styles.metric}>
-              <p className={styles.metricLabel}>Asignados en The Factory</p>
-              <p className={styles.metricValue}>{formatNumero(actual.asignados)}</p>
-              <p className={styles.metricHint}>Pendiente: {formatNumero(actual.pendienteAsignar)}</p>
-            </div>
-            <div className={styles.metric}>
-              <p className={styles.metricLabel}>Disponibles para emitir</p>
-              <p className={styles.metricValue}>{formatNumero(actual.disponible)}</p>
-              {resumen.alertaMinima?.umbral != null && (
-                <p className={styles.metricHint}>
-                  Umbral de alerta: {formatNumero(resumen.alertaMinima.umbral)} ({resumen.alertaMinima.pct} % del
-                  bloque de {formatNumero(resumen.alertaMinima.bloque)})
-                </p>
-              )}
-            </div>
-            <div className={styles.metric}>
-              <p className={styles.metricLabel}>Consumidos</p>
-              <p className={styles.metricValue}>{formatNumero(actual.consumidos)}</p>
-              <p className={styles.metricHint}>{actual.porcentajeConsumo}% de lo contratado</p>
-            </div>
-            <div className={styles.metric}>
-              <p className={styles.metricLabel}>Vigencia</p>
-              <p className={styles.metricValue}>{formatDia(actual.fechaVencimiento)}</p>
-              <p className={styles.metricHint}>{textoDiasRestantes(actual.diasRestantes)}</p>
-            </div>
-            <div className={styles.metric}>
-              <p className={styles.metricLabel}>Saldo The Factory</p>
-              <p className={styles.metricValue}>
-                {actual.saldoTheFactory?.cantidad != null
-                  ? formatNumero(actual.saldoTheFactory.cantidad)
-                  : "—"}
-              </p>
-              <p className={styles.metricHint}>
-                {actual.saldoTheFactory?.cantidad != null
-                  ? `Confirmado ${formatFechaHora(actual.saldoTheFactory.fecha)}`
-                  : "Consumo interno calculado"}
-              </p>
-            </div>
-          </div>
-          <div className={styles.progress}>
-            <div className={styles.progressHead}>
-              <span>Uso del contrato</span>
-              <span>
-                {formatNumero(actual.consumidos)} / {formatNumero(actual.cantidadContratada)}
-              </span>
-            </div>
-            <div
-              className={styles.progressTrack}
-              role="progressbar"
-              aria-label="Folios consumidos del contrato"
-              aria-valuemin={0}
-              aria-valuemax={actual.cantidadContratada}
-              aria-valuenow={actual.consumidos}
-            >
-              <span
-                className={styles.progressAsignado}
-                style={{ width: `${porcentaje(actual.asignados, actual.cantidadContratada)}%` }}
-              />
-              <span
-                className={`${styles.progressConsumido} ${
-                  actual.porcentajeConsumo >= 80 ? styles.progressConsumidoAlto : ""
-                }`}
-                style={{ width: `${porcentaje(actual.consumidos, actual.cantidadContratada)}%` }}
-              />
-            </div>
-            <div className={styles.progressLegend}>
-              <span>
-                <span className={styles.legendDot} style={{ background: "#0f766e" }} />
-                Consumido
-              </span>
-              <span>
-                <span className={styles.legendDot} style={{ background: "#99f6e4" }} />
-                Asignado
-              </span>
-              <span>
-                <span className={styles.legendDot} style={{ background: "#e2e8f0" }} />
-                Pendiente de asignar
-              </span>
-            </div>
-          </div>
-        </>
+        <ResumenContratoActual contrato={actual} umbral={resumen.alertaMinima?.umbral ?? null} />
       )}
 
       {controlado && (
-        <form
-          className={styles.alertaMinima}
-          onSubmit={(e) => {
-            e.preventDefault();
-            guardarAlertaMinima(pctDraft.trim());
-          }}
-          aria-labelledby="alerta-minima-titulo"
-        >
-          <div className={styles.alertaMinimaTexto}>
-            <p id="alerta-minima-titulo" className={styles.alertaMinimaTitulo}>
-              Alerta mínima por email
-            </p>
-            <p id="alerta-minima-ayuda" className={styles.alertaMinimaHint} aria-live="polite">
-              {textoAlertaMinima(
-                pctDraft.trim() === "" ? null : pctValido(pctDraft),
-                resumen.alertaMinima?.bloque ?? 0,
-                resumen.alertaMinima?.disponible ?? 0,
-              )}
-            </p>
-            {alertaError && (
-              <p className={compStyles.compAjustarError} role="alert" style={{ marginTop: "0.4rem" }}>
-                {alertaError}
+        <details className={styles.ajusteAlerta}>
+          <summary className={styles.ajusteAlertaResumen}>
+            {textoAvisoCorto(pctGuardado, resumen.alertaMinima?.umbral)}
+            <span className={styles.ajusteAlertaCambiar}>Cambiar</span>
+          </summary>
+          <form
+            className={styles.alertaMinima}
+            onSubmit={(e) => {
+              e.preventDefault();
+              guardarAlertaMinima(pctDraft.trim());
+            }}
+            aria-labelledby="alerta-minima-titulo"
+          >
+            <div className={styles.alertaMinimaTexto}>
+              <p id="alerta-minima-titulo" className={styles.alertaMinimaTitulo}>
+                Alerta mínima por email
               </p>
-            )}
-          </div>
-          <div className={styles.alertaMinimaForm}>
-            <label htmlFor="alerta-minima-pct" className={styles.subtle}>
-              Avisar al quedar
-            </label>
-            <span className={styles.pctCampo}>
-              <input
-                id="alerta-minima-pct"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={ALERTA_MINIMA_PCT_MAX}
-                step={1}
-                value={pctDraft}
-                onChange={(e) => {
-                  setAlertaError(null);
-                  setPctDraft(e.target.value);
-                }}
-                placeholder="—"
-                disabled={savingAlerta || ocupado}
-                aria-describedby="alerta-minima-ayuda"
-              />
-              <span className={styles.pctSufijo} aria-hidden="true">
-                %
+              <p id="alerta-minima-ayuda" className={styles.alertaMinimaHint} aria-live="polite">
+                {textoAlertaMinima(
+                  pctDraft.trim() === "" ? null : pctValido(pctDraft),
+                  resumen.alertaMinima?.bloque ?? 0,
+                  resumen.alertaMinima?.disponible ?? 0,
+                )}
+              </p>
+              {alertaError && (
+                <p className={compStyles.compAjustarError} role="alert" style={{ marginTop: "0.4rem" }}>
+                  {alertaError}
+                </p>
+              )}
+            </div>
+            <div className={styles.alertaMinimaForm}>
+              <label htmlFor="alerta-minima-pct" className={styles.subtle}>
+                Avisar al quedar
+              </label>
+              <span className={styles.pctCampo}>
+                <input
+                  id="alerta-minima-pct"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={ALERTA_MINIMA_PCT_MAX}
+                  step={1}
+                  value={pctDraft}
+                  onChange={(e) => {
+                    setAlertaError(null);
+                    setPctDraft(e.target.value);
+                  }}
+                  placeholder="—"
+                  disabled={savingAlerta || ocupado}
+                  aria-describedby="alerta-minima-ayuda"
+                />
+                <span className={styles.pctSufijo} aria-hidden="true">
+                  %
+                </span>
               </span>
-            </span>
-            <button
-              type="submit"
-              className={compStyles.compBtnPrimary}
-              disabled={
-                savingAlerta ||
-                ocupado ||
-                pctDraft.trim() === (pctGuardado == null ? "" : String(pctGuardado))
-              }
-            >
-              {savingAlerta ? "Guardando…" : "Guardar"}
-            </button>
-            {pctGuardado != null && (
               <button
-                type="button"
-                className={compStyles.compBtn}
-                onClick={() => guardarAlertaMinima("")}
-                disabled={savingAlerta || ocupado}
+                type="submit"
+                className={compStyles.compBtnPrimary}
+                disabled={
+                  savingAlerta ||
+                  ocupado ||
+                  pctDraft.trim() === (pctGuardado == null ? "" : String(pctGuardado))
+                }
               >
-                Desactivar
+                {savingAlerta ? "Guardando…" : "Guardar"}
               </button>
-            )}
-          </div>
-        </form>
+              {pctGuardado != null && (
+                <button
+                  type="button"
+                  className={compStyles.compBtn}
+                  onClick={() => guardarAlertaMinima("")}
+                  disabled={savingAlerta || ocupado}
+                >
+                  Desactivar
+                </button>
+              )}
+            </div>
+          </form>
+        </details>
       )}
 
       {creando && form && (
@@ -829,7 +814,7 @@ export default function EmpresaFoliosPanel({ userId, onModalidadChange }) {
                   userId={userId}
                   contrato={c}
                   hoy={resumen.hoy}
-                  umbralAlerta={c.id === actual?.id ? resumen.alertaMinima?.umbral : null}
+                  enUso={c.id === actual?.id}
                   onChanged={onContratoCambiado}
                   onRenovar={abrirFormulario}
                   disabled={ocupado}
@@ -847,8 +832,8 @@ export default function EmpresaFoliosPanel({ userId, onModalidadChange }) {
                 aria-expanded={mostrarHistorial}
               >
                 {mostrarHistorial
-                  ? "Ocultar contratos vencidos y cancelados"
-                  : `Ver contratos vencidos y cancelados (${historicos.length})`}
+                  ? "Ocultar contratos anteriores"
+                  : `Ver contratos anteriores (${historicos.length})`}
               </button>
               {mostrarHistorial && (
                 <ul className={compStyles.compList} style={{ marginTop: "0.85rem" }}>

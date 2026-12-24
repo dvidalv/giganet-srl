@@ -20,6 +20,9 @@ const ESTADO_CONSUMO = {
   reservado: "En proceso",
 };
 
+/** Con menos días el promedio no es representativo y la compra sugerida confunde. */
+const DIAS_MIN_PROYECCION = 7;
+
 function redondearCentenas(n) {
   return n >= 100 ? Math.round(n / 100) * 100 : n;
 }
@@ -52,7 +55,7 @@ function draftDesdeContrato(c) {
   };
 }
 
-export default function FolioContratoCard({ userId, contrato, hoy, umbralAlerta = null, onChanged, onRenovar, disabled }) {
+export default function FolioContratoCard({ userId, contrato, hoy, enUso = false, onChanged, onRenovar, disabled }) {
   const base = `/api/users/${userId}/folios/contratos/${contrato.id}`;
   const [modo, setModo] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -68,6 +71,7 @@ export default function FolioContratoCard({ userId, contrato, hoy, umbralAlerta 
 
   const cancelado = contrato.estado === "cancelado";
   const vencido = contrato.estadoCalculado === "VENCIDO";
+  const hayProyeccion = contrato.proyeccion?.restante > 0;
 
   const cargarDetalle = useCallback(
     async (pagina = 1) => {
@@ -221,12 +225,13 @@ export default function FolioContratoCard({ userId, contrato, hoy, umbralAlerta 
         <div>
           <p className={compStyles.compTipo}>
             {contrato.renovacionDe ? "Renovación" : "Contrato"} · {contrato.codigo}
+            {enUso && " · En uso"}
           </p>
           <h3 className={compStyles.compCardTitle}>
             {formatNumero(contrato.cantidadContratada)} folios ·{" "}
             {formatDia(contrato.fechaInicio)} – {formatDia(contrato.fechaVencimiento)}
           </h3>
-          {!cancelado && (
+          {!cancelado && !enUso && (
             <p className={styles.subtle}>{textoDiasRestantes(contrato.diasRestantes)}</p>
           )}
           {cancelado && contrato.motivoCancelacion && (
@@ -236,54 +241,59 @@ export default function FolioContratoCard({ userId, contrato, hoy, umbralAlerta 
         <EstadoFoliosBadge estado={contrato.estadoCalculado} />
       </div>
 
-      <dl className={compStyles.compMeta}>
-        <div>
-          <dt>Asignados</dt>
-          <dd>{formatNumero(contrato.asignados)}</dd>
-        </div>
-        <div>
-          <dt>Pendiente asignar</dt>
-          <dd>{formatNumero(contrato.pendienteAsignar)}</dd>
-        </div>
-        <div>
-          <dt>Consumidos</dt>
-          <dd>
-            {formatNumero(contrato.consumidos)}
-            {contrato.reservados > 0 && (
-              <span className={styles.subtle}> (+{formatNumero(contrato.reservados)} en proceso)</span>
-            )}
-            {contrato.consumoPrevio > 0 && (
-              <span className={styles.subtle}>
-                {" "}
-                · {formatNumero(contrato.consumoPrevio)} antes del control
-              </span>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Disponibles</dt>
-          <dd>
-            {formatNumero(contrato.disponible)}
-            {umbralAlerta != null && (
-              <span className={styles.subtle}> · umbral: {formatNumero(umbralAlerta)}</span>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>Saldo The Factory</dt>
-          <dd>
-            {contrato.saldoTheFactory?.cantidad != null ? (
-              <span title={formatFechaHora(contrato.saldoTheFactory.fecha)}>
-                {formatNumero(contrato.saldoTheFactory.cantidad)}
-              </span>
-            ) : (
-              <span className={styles.muted}>Sin confirmar</span>
-            )}
-          </dd>
-        </div>
-      </dl>
+      {/* Las cifras del contrato en uso ya están en el resumen de la sección. */}
+      {!enUso && (
+        <dl className={compStyles.compMeta}>
+          <div>
+            <dt>Asignados</dt>
+            <dd>{formatNumero(contrato.asignados)}</dd>
+          </div>
+          <div>
+            <dt>Pendiente asignar</dt>
+            <dd>{formatNumero(contrato.pendienteAsignar)}</dd>
+          </div>
+          <div>
+            <dt>Consumidos</dt>
+            <dd>
+              {formatNumero(contrato.consumidos)}
+              {contrato.reservados > 0 && (
+                <span className={styles.subtle}> (+{formatNumero(contrato.reservados)} en proceso)</span>
+              )}
+              {contrato.consumoPrevio > 0 && (
+                <span className={styles.subtle}>
+                  {" "}
+                  · {formatNumero(contrato.consumoPrevio)} antes del control
+                </span>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>Disponibles</dt>
+            <dd>
+              {formatNumero(contrato.disponible)}
+            </dd>
+          </div>
+          <div>
+            <dt>Saldo The Factory</dt>
+            <dd>
+              {contrato.saldoTheFactory?.cantidad != null ? (
+                <span title={formatFechaHora(contrato.saldoTheFactory.fecha)}>
+                  {formatNumero(contrato.saldoTheFactory.cantidad)}
+                </span>
+              ) : (
+                <span className={styles.muted}>Sin confirmar</span>
+              )}
+            </dd>
+          </div>
+        </dl>
+      )}
 
-      {contrato.proyeccion && (
+      {hayProyeccion && contrato.proyeccion.diasVentana < DIAS_MIN_PROYECCION && (
+        <p className={styles.subtle} style={{ margin: "0.6rem 0 0.85rem" }}>
+          La proyección de consumo aparecerá cuando haya {DIAS_MIN_PROYECCION} días de uso.
+        </p>
+      )}
+      {hayProyeccion && contrato.proyeccion.diasVentana >= DIAS_MIN_PROYECCION && (
         <p
           className={`${styles.note} ${contrato.proyeccion.cubreAnio ? "" : styles.noteWarn}`}
           style={{ margin: "0.85rem 0" }}
@@ -293,13 +303,12 @@ export default function FolioContratoCard({ userId, contrato, hoy, umbralAlerta 
       )}
 
       <div className={compStyles.compActions}>
-        {!cancelado && !vencido && (
+        {!cancelado && !vencido && contrato.pendienteAsignar > 0 && (
           <button
             type="button"
             className={compStyles.compBtnPrimary}
             onClick={() => toggle("asignar")}
-            disabled={bloqueado || contrato.pendienteAsignar === 0}
-            title={contrato.pendienteAsignar === 0 ? "Todo lo contratado ya fue asignado" : undefined}
+            disabled={bloqueado}
           >
             {modo === "asignar" ? "Cerrar asignación" : "Registrar asignación"}
           </button>

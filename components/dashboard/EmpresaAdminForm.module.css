@@ -169,11 +169,13 @@
 }
 
 @media (max-width: 768px) {
+  /* En móvil va en el flujo de la página (encima de "Volver al listado"): fija quedaba
+     tapada por el header del sitio o, más abajo, tapaba la barra de iconos. */
   .surveyFixedBar {
-    /* Debajo del header fijo del sitio (72px en móvil); antes quedaba tapado por él. */
-    top: calc(var(--fixedTopOffset, 72px) + 0.5rem);
-    right: 0.75rem;
-    max-width: min(280px, calc(100vw - 1.5rem));
+    position: static;
+    max-width: none;
+    margin: 0 0 1rem;
+    padding: 0 1rem;
   }
 
   .surveyFixedBtn {

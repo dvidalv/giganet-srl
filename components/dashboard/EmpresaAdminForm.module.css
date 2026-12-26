@@ -170,7 +170,8 @@
 
 @media (max-width: 768px) {
   .surveyFixedBar {
-    top: 0.75rem;
+    /* Debajo del header fijo del sitio (72px en móvil); antes quedaba tapado por él. */
+    top: calc(var(--fixedTopOffset, 72px) + 0.5rem);
     right: 0.75rem;
     max-width: min(280px, calc(100vw - 1.5rem));
   }
